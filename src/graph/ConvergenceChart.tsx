@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { bgColor, color, refreshPalette } from './viewport';
-import { useStore } from '../store/store';
+import { color, INK } from './viewport';
 import type { Shape } from './Graph';
 
 export interface Series {
@@ -16,7 +15,6 @@ export default function ConvergenceChart({ series, step, height = 260 }: { serie
   const wrap = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const [w, setW] = useState(600);
-  const theme = useStore((s) => s.settings.theme);
 
   useLayoutEffect(() => {
     const el = wrap.current;
@@ -36,8 +34,9 @@ export default function ConvergenceChart({ series, step, height = 260 }: { serie
     c.style.height = `${height}px`;
     const ctx = c.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    refreshPalette();
-    ctx.fillStyle = bgColor();
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, 0, w, height);
+    ctx.fillStyle = color('paper', 0.02);
     ctx.fillRect(0, 0, w, height);
 
     const FLOOR = 1e-16;
@@ -128,7 +127,7 @@ export default function ConvergenceChart({ series, step, height = 260 }: { serie
         ctx.stroke();
       });
     }
-  }, [series, step, w, height, theme]);
+  }, [series, step, w, height]);
 
   const desc = series.map((s) => `${s.name}: ${s.errors.length} iterations, final error ${s.errors.length ? s.errors[s.errors.length - 1].toExponential(2) : 'n/a'}`).join('; ');
   return (
@@ -141,7 +140,7 @@ export default function ConvergenceChart({ series, step, height = 260 }: { serie
             {s.name}
           </span>
         ))}
-        <span className="legend-note">Error is |xₙ − x_ref| on a log scale.</span>
+        <span className="legend-note">error = |xₙ − x_ref| (log scale)</span>
       </div>
     </div>
   );

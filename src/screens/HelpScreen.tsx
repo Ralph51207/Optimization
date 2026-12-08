@@ -9,11 +9,11 @@ function M({ t, block = false }: { t: string; block?: boolean }) {
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play / Pause'],
-  ['Right arrow, left arrow', 'Next step, previous step'],
-  ['Home, End', 'First step, last step'],
-  ['R', 'Go back to the first step'],
-  ['Enter, while in a field', 'Run the method'],
-  ['F', 'Fit the graph to the interval'],
+  ['→ / ←', 'Step forward / back'],
+  ['Home / End', 'Jump to start / end'],
+  ['R', 'Reset playback'],
+  ['Enter (in a field)', 'Run'],
+  ['F', 'Fit graph to view'],
   ['?', 'Open this help'],
 ];
 
@@ -30,27 +30,35 @@ export default function HelpScreen({ sub }: { sub: string }) {
     if (sub) document.getElementById(`help-${sub}`)?.scrollIntoView({ block: 'start' });
   }, [sub]);
   return (
-    <div className="page help">
-      <header className="page-head">
-        <h1>Help</h1>
-        <p className="lead">This page explains how each method works, when it fails, and how to read the results.</p>
-        <nav className="toc" aria-label="On this page">
-          <a href="#/help/bisection">Bisection</a>, <a href="#/help/secant">Secant</a>, <a href="#/help/table">reading the table</a>,{' '}
-          <a href="#/help/glossary">glossary</a>, <a href="#/help/syntax">how to type a function</a>, <a href="#/help/shortcuts">keyboard shortcuts</a>.
-        </nav>
+    <div className="screen help">
+      <header className="screen-head">
+        <div>
+          <p className="eyebrow">Reference</p>
+          <h1>Help</h1>
+          <p className="muted">How each method works, when it fails, and how to read the output.</p>
+        </div>
       </header>
 
-      <div className="help-body">
+      <nav className="help-toc" aria-label="Help sections">
+        <a href="#/help/bisection">Bisection</a>
+        <a href="#/help/secant">Secant</a>
+        <a href="#/help/table">Reading the table</a>
+        <a href="#/help/glossary">Glossary</a>
+        <a href="#/help/syntax">Function syntax</a>
+        <a href="#/help/shortcuts">Shortcuts</a>
+      </nav>
+
+      <div className="help-grid">
         <div id="help-bisection">
-          <Panel title="Bisection method" id="h-bis">
+          <Panel title="Bisection Method for Optimization" id="h-bis">
             <p>
-              A smooth minimum is where the slope f′ changes from negative to positive. Bisection keeps halving a bracket around that sign change
+              <b>Idea.</b> A smooth minimum is where the slope f′ changes from negative to positive. Bisection keeps halving a bracket around that sign change
               until it is narrower than the tolerance.
             </p>
             <h3>Formula</h3>
             <M block t={String.raw`c_n = \frac{a_n + b_n}{2},\qquad \begin{cases} f'(c_n) > 0 \Rightarrow b_{n+1} = c_n & \text{(keep left)}\\ f'(c_n) < 0 \Rightarrow a_{n+1} = c_n & \text{(keep right)}\end{cases}`} />
             <p>Maximize flips the sign tests.</p>
-            <h3>When it stops</h3>
+            <h3>Stopping criteria</h3>
             <ul>
               <li>
                 Half-width (default): stop when <M t={String.raw`(b_n - a_n)/2 < \text{tol}`} />, the largest possible distance from c to the true minimizer.
@@ -63,29 +71,29 @@ export default function HelpScreen({ sub }: { sub: string }) {
             <p>
               With the half-width rule the number of iterations is <M t={String.raw`n = \left\lfloor \log_2 \frac{b-a}{\text{tol}} \right\rfloor + 1`} />. For [0, 5] and tol = 1e-4 that is 16.
             </p>
-            <h3>When it works and when it fails</h3>
+            <h3>When it works / fails</h3>
             <ul>
               <li>Always converges when the bracket is valid (f′(a) &lt; 0 &lt; f′(b) for a minimum). It only needs the sign of f′.</li>
-              <li>It cannot start when the interval is invalid. Press <b>Find a valid interval</b> to get a working one.</li>
+              <li>Fails before starting when the bracket is invalid. Use <b>Find a valid bracket</b>.</li>
               <li>With several minima inside the bracket it finds one of them, not necessarily the lowest.</li>
-              <li>It is slow, because each step only gains about one binary digit of accuracy.</li>
+              <li>Slow: it gains about one binary digit per step.</li>
             </ul>
-            <h3>Example</h3>
+            <h3>Tiny example</h3>
             <p>
-              f(x) = (x−2)², f′(x) = 2(x−2), [0, 5]. c₁ = 2.5, f′ = 1 &gt; 0, keep [0, 2.5]. c₂ = 1.25, f′ = −1.5 &lt; 0, keep [1.25, 2.5]. The midpoints keep closing in on 2.
+              f(x) = (x−2)², f′(x) = 2(x−2), [0, 5]. c₁ = 2.5, f′ = 1 &gt; 0, keep [0, 2.5]. c₂ = 1.25, f′ = −1.5 &lt; 0, keep [1.25, 2.5]. c₃ = 1.875 … → 2.
             </p>
           </Panel>
         </div>
 
         <div id="help-secant">
-          <Panel title="Secant method" id="h-sec">
+          <Panel title="Secant Method" id="h-sec">
             <p>
-              Secant replaces the curve by the straight line through the last two points and jump to where that line crosses zero. In optimization mode it
+              <b>Idea.</b> Replace the curve by the straight line through the last two points and jump to where that line crosses zero. In optimization mode it
               is applied to f′, so it looks for f′(x) = 0. In root mode it is applied to f.
             </p>
-            <h3>Formula, where g is f′ or f</h3>
+            <h3>Formula (g = f′ or f)</h3>
             <M block t={String.raw`x_{n+1} = x_n - g(x_n)\,\frac{x_n - x_{n-1}}{g(x_n) - g(x_{n-1})}`} />
-            <h3>When it stops</h3>
+            <h3>Stopping criteria</h3>
             <ul>
               <li>
                 Step (default): <M t={String.raw`|x_{n+1} - x_n| < \text{tol}`} />
@@ -95,7 +103,7 @@ export default function HelpScreen({ sub }: { sub: string }) {
               </li>
               <li>Either: whichever happens first.</li>
             </ul>
-            <h3>When it works and when it fails</h3>
+            <h3>When it works / fails</h3>
             <ul>
               <li>Very fast near the answer (order ≈ 1.618) and needs no bracket.</li>
               <li>
@@ -104,7 +112,7 @@ export default function HelpScreen({ sub }: { sub: string }) {
               <li>It finds <i>any</i> stationary point: check the f″ classification badge (min / max / inconclusive).</li>
               <li>The run stops as DIVERGED if an iterate leaves a safe window 100× the starting width.</li>
             </ul>
-            <h3>Example</h3>
+            <h3>Tiny example</h3>
             <p>
               f(x) = (x−2)², g = f′ = 2x − 4 is a straight line, so from x₀ = 0, x₁ = 5 the first secant line <i>is</i> g, and x₂ = 2 exactly.
             </p>
@@ -122,8 +130,8 @@ export default function HelpScreen({ sub }: { sub: string }) {
               <li>
                 <b>Secant:</b> xₙ₋₁ and xₙ are the two points the line goes through, xₙ₊₁ is where it crosses zero, and |xₙ₊₁ − xₙ| is the step size used as the error.
               </li>
-              <li>Press Download CSV to save the table, or Copy for Excel to paste it straight into a spreadsheet.</li>
-              <li>To read very small errors, turn on scientific notation under More options.</li>
+              <li>The final row has a flag. Use CSV or Copy TSV to paste straight into Excel.</li>
+              <li>Turn on scientific notation (Display options) to read very small errors.</li>
             </ul>
           </Panel>
         </div>
@@ -142,7 +150,7 @@ export default function HelpScreen({ sub }: { sub: string }) {
         </div>
 
         <div id="help-syntax">
-          <Panel title="How to type a function" id="h-syntax">
+          <Panel title="Function syntax" id="h-syntax">
             <ul>
               <li>Variable <code>x</code>; operators <code>+ - * / ^</code>; implicit multiplication like <code>2x</code> or <code>3x^2</code>.</li>
               <li>Constants <code>pi</code>, <code>e</code>.</li>
@@ -151,8 +159,8 @@ export default function HelpScreen({ sub }: { sub: string }) {
               </li>
               <li>Number fields also accept constants like <code>pi/2</code> or <code>sqrt(2)</code>.</li>
               <li>
-                f′ is found exactly when possible. Otherwise it is estimated with a central difference, f′(x) ≈ (f(x+h) − f(x−h)) / 2h with h = 6×10⁻⁶ × max(1, |x|),
-                and the page tells you that it did this.
+                f′ is computed symbolically. If that is impossible, a central difference f′(x) ≈ (f(x+h) − f(x−h)) / 2h with h = 6·10⁻⁶·max(1, |x|) is used and a
+                <b> f′: numerical</b> badge is shown.
               </li>
             </ul>
           </Panel>
@@ -172,7 +180,7 @@ export default function HelpScreen({ sub }: { sub: string }) {
                 ))}
               </tbody>
             </table>
-            <p className="small muted">Shortcuts do not work while you are typing in a field.</p>
+            <p className="muted small">Shortcuts are off while you are typing in a field.</p>
           </Panel>
         </div>
       </div>

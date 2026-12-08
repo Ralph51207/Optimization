@@ -3,6 +3,7 @@ import type { RunResult } from '../engine/types';
 import { tableFor } from '../lib/tableDefs';
 import { fmt } from '../lib/format';
 import { copyText, downloadText, toCSV } from '../lib/download';
+import Icon from './Icon';
 import { Empty } from './ui';
 
 export default function IterationTable({
@@ -39,7 +40,7 @@ export default function IterationTable({
   }, [step, run]);
 
   if (!run || run.iterations.length === 0) {
-    return <Empty>{run ? 'No iterations were run. The message above explains why.' : 'Run the method to fill this table.'}</Empty>;
+    return <Empty>{run ? 'No iterations were run. Check the status message above.' : 'Press START to see iterations here.'}</Empty>;
   }
   const def = tableFor(run);
   const last = run.iterations.length;
@@ -47,14 +48,14 @@ export default function IterationTable({
   return (
     <div className="table-block">
       <div className="table-tools">
-        <span className="muted small">Click a row to show that step on the graph.</span>
+        <span className="muted small">{last} row{last === 1 ? '' : 's'} · click a row to jump the graph</span>
         <div className="spacer" />
         <button
           type="button"
           className="btn btn-sm btn-ghost"
           onClick={() => downloadText(`${filename}.csv`, toCSV(def.headers, def.rows))}
         >
-          Download CSV
+          <Icon name="download" size={13} /> CSV
         </button>
         <button
           type="button"
@@ -66,7 +67,7 @@ export default function IterationTable({
             }
           }}
         >
-          {copied ? 'Copied' : 'Copy for Excel'}
+          <Icon name={copied ? 'check' : 'copy'} size={13} /> {copied ? 'Copied' : 'Copy TSV'}
         </button>
       </div>
       <div className="table-scroll" ref={scroller} style={{ maxHeight }} tabIndex={0} aria-label="Iteration table">
@@ -88,17 +89,17 @@ export default function IterationTable({
                 <tr
                   key={n}
                   data-step={n}
-                  className={`${n === step ? 'current' : ''} ${n > step ? 'future' : ''} ${isFinal ? 'final' : ''}`}
+                  className={`${n === step ? 'current' : ''} ${n > step ? 'future' : ''}`}
                   onClick={() => onStep(n)}
                   aria-current={n === step ? 'step' : undefined}
                 >
                   {r.map((cell, ci) => (
-                    <td key={ci} className={def.numeric[ci] ? 'num' : 'text'}>
+                    <td key={ci} className={def.numeric[ci] ? 'num' : `tag tag-${String(cell).toLowerCase()}`}>
                       {ci === 0 ? (
-                        <>
+                        <span className="n-cell">
+                          {isFinal && <Icon name="flag" size={12} className="final-flag" />}
                           {cell}
-                          {isFinal && <span className="sr-only"> (last iteration)</span>}
-                        </>
+                        </span>
                       ) : typeof cell === 'number' ? (
                         fmt(cell, decimals, sci)
                       ) : (

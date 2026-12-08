@@ -9,6 +9,7 @@ import Params from '../components/Params';
 import Results from '../components/Results';
 import IterationTable from '../components/IterationTable';
 import PlaybackBar from '../components/PlaybackBar';
+import Icon from '../components/Icon';
 import { Panel, Toggle } from '../components/ui';
 import { usePlayback } from '../lib/usePlayback';
 import { useShortcuts } from '../lib/useShortcuts';
@@ -28,9 +29,7 @@ export default function MethodScreen({ method }: { method: Method }) {
   const problem = useProblem();
   const reduced = useReducedMotion();
   const mobile = useMedia('(max-width: 900px)');
-  const animate = !reduced;
-  const autoRun = useStore((s) => s.autoRun);
-  const setAutoRun = useStore((s) => s.setAutoRun);
+  const animate = settings.effects && !reduced;
 
   const [run, setRun] = useState<RunResult | null>(null);
   const [runSig, setRunSig] = useState('');
@@ -38,6 +37,7 @@ export default function MethodScreen({ method }: { method: Method }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [fitNonce, setFitNonce] = useState(0);
   const [fitEpoch, setFitEpoch] = useState(0);
+  const [inputsOpen, setInputsOpen] = useState(true);
   const [predictOn, setPredictOn] = useState(false);
   const [guessX, setGuessX] = useState<number | null>(null);
   const [guessIters, setGuessIters] = useState('');
@@ -75,7 +75,7 @@ export default function MethodScreen({ method }: { method: Method }) {
           ? e.a ?? e.b ?? e.interval ?? e.tol ?? e.maxIter
           : e.x0 ?? e.x1 ?? e.guesses ?? e.tol ?? e.maxIter);
       if (blocking || !problem.parsed.ok) {
-        setFormError(blocking ?? 'Fix the function first.');
+        setFormError(blocking ?? 'Please fix the function first.');
         return;
       }
       setFormError(null);
@@ -106,12 +106,12 @@ export default function MethodScreen({ method }: { method: Method }) {
       // predictions
       const msgs: string[] = [];
       if (r.summary && guessX !== null) {
-        msgs.push(`Your guess for x* was ${short(guessX, 5)}. The answer is ${short(r.summary.x, 6)}, so you were ${short(Math.abs(guessX - r.summary.x), 4)} away.`);
+        msgs.push(`Your x* guess ${short(guessX, 5)} was ${short(Math.abs(guessX - r.summary.x), 4)} away from the answer ${short(r.summary.x, 6)}.`);
       }
       const gi = parseInt(guessIters, 10);
       if (Number.isFinite(gi) && r.status === 'CONVERGED') {
         const d = Math.abs(gi - r.iterations.length);
-        msgs.push(`You predicted ${gi} iterations and it took ${r.iterations.length}. ${d <= 2 ? 'That is within 2, so the prediction counts.' : `You were off by ${d}.`}`);
+        msgs.push(`You predicted ${gi} iterations; it took ${r.iterations.length}. ${d <= 2 ? 'Within ±2: nice!' : `Off by ${d}.`}`);
         if (d <= 2) award('predictor');
       }
       setPredictResult(msgs.length ? msgs.join(' ') : null);
@@ -138,13 +138,6 @@ export default function MethodScreen({ method }: { method: Method }) {
     return () => clearTimeout(t);
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Arriving from the Home form: run once, right away.
-  useEffect(() => {
-    if (!autoRun) return;
-    setAutoRun(false);
-    doRun({ autoplay: true });
-  }, [autoRun]); // eslint-disable-line react-hooks/exhaustive-deps
-
   useShortcuts(pb, { onFit: () => setFitNonce((n) => n + 1), onRun: () => doRun({ autoplay: true }) });
 
   const fb = problem.parsed.ok ? problem.parsed.bundle : runFb;
@@ -157,13 +150,13 @@ export default function MethodScreen({ method }: { method: Method }) {
     if (!fb) return [];
     if (method === 'bisection') {
       const p = bisectionPanels(graphRun?.method === 'bisection' ? graphRun : null, fb, pb.step, aView, bView, curveOpts);
-      if (predictOn && guessX !== null) p[0].overlays.push({ kind: 'vline', x: guessX, tone: 'paper', dashed: true, label: 'Your guess' });
+      if (predictOn && guessX !== null) p[0].overlays.push({ kind: 'vline', x: guessX, tone: 'paper', dashed: true, label: 'your guess' });
       return p;
     }
     const x0 = Number.isFinite(problem.x0) ? problem.x0 : aView;
     const x1 = Number.isFinite(problem.x1) ? problem.x1 : bView;
     const p = secantPanels(graphRun?.method === 'secant' ? graphRun : null, fb, pb.step, x0, x1, inputs.secMode, curveOpts);
-    if (predictOn && guessX !== null) p[0].overlays.push({ kind: 'vline', x: guessX, tone: 'paper', dashed: true, label: 'Your guess' });
+    if (predictOn && guessX !== null) p[0].overlays.push({ kind: 'vline', x: guessX, tone: 'paper', dashed: true, label: 'your guess' });
     return p;
   }, [fb, graphRun, pb.step, aView, bView, method, problem.x0, problem.x1, inputs.secMode, settings.showDf, settings.showD2f, predictOn, guessX]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -190,7 +183,7 @@ export default function MethodScreen({ method }: { method: Method }) {
     const w = bView - aView;
     const br = findValidBracket(fb.df, aView - w, bView + w, inputs.goal, (aView + bView) / 2);
     if (!br) {
-      setFormError(`No ${inputs.goal === 'min' ? 'minimum' : 'maximum'} was found between ${short(aView - w)} and ${short(bView + w)}. Try a different interval.`);
+      setFormError(`No ${inputs.goal === 'min' ? 'minimum' : 'maximum'} found between ${short(aView - w)} and ${short(bView + w)}. Try a different region.`);
       return;
     }
     live.current = true;
@@ -199,134 +192,170 @@ export default function MethodScreen({ method }: { method: Method }) {
     setFitNonce((n) => n + 1);
   };
 
-  const goalWord = inputs.goal === 'min' ? 'minimum' : 'maximum';
   const extra =
     run && run.status === 'INVALID_BRACKET' && !stale ? (
       <div className="helper">
         <p>
-          Bisection needs the slope to change sign inside the interval. Here f′(a) = {short(run.method === 'bisection' ? run.endpointDf[0] : NaN, 5)} and f′(b) ={' '}
-          {short(run.method === 'bisection' ? run.endpointDf[1] : NaN, 5)}, so the interval may not contain a {goalWord}.
+          <b>Why?</b> Bisection keeps the half where the slope changes sign. With f′(a) = {short(run.method === 'bisection' ? run.endpointDf[0] : NaN, 5)} and f′(b) ={' '}
+          {short(run.method === 'bisection' ? run.endpointDf[1] : NaN, 5)}, there is no guaranteed {inputs.goal === 'min' ? 'minimum' : 'maximum'} inside.
         </p>
-        <button type="button" className="btn btn-sm" onClick={fixBracket}>
-          Find a valid interval
+        <button type="button" className="btn btn-accent btn-sm" onClick={fixBracket}>
+          <Icon name="wand" size={14} /> Find a valid bracket
         </button>
       </div>
     ) : null;
 
-  const title = method === 'bisection' ? 'Bisection method' : 'Secant method';
+  const title = method === 'bisection' ? 'Bisection Method for Optimization' : 'Secant Method';
   const subtitle =
     method === 'bisection'
-      ? 'Bisection halves the interval [a, b] until it traps the point where the slope f′(x) changes sign.'
+      ? 'Bisection on f′: halve the bracket toward the point where the slope changes sign.'
       : inputs.secMode === 'optimize'
-        ? 'Secant draws a line through the last two values of f′(x) and moves to where that line crosses zero.'
-        : 'Secant draws a line through the last two values of f(x) and moves to where that line crosses zero.';
-  const runLabel = method === 'secant' && inputs.secMode === 'root' ? 'Find root' : inputs.goal === 'min' ? 'Find minimum' : 'Find maximum';
+        ? 'Secant on f′: follow straight lines through the last two slope values to where the slope is 0.'
+        : 'Secant on f: follow straight lines through the last two function values to a root.';
 
   const dual = method === 'secant' && inputs.secMode === 'optimize';
-  const graphH = mobile ? (dual ? 440 : 300) : dual ? 520 : 400;
+  const graphH = mobile ? (dual ? 460 : 320) : dual ? 540 : 440;
   const summaryLine = fb
-    ? `Graph of f(x) = ${problem.exprText} on [${short(aView)}, ${short(bView)}]${run?.summary ? `, ${run.method === 'secant' && run.mode === 'root' ? 'root' : goalWord} near x = ${short(run.summary.x, 5)}` : ''}.`
-    : 'The graph appears once the function is valid.';
+    ? `Graph of f(x) = ${problem.exprText} on [${short(aView)}, ${short(bView)}]${run?.summary ? `, ${run.method === 'secant' && run.mode === 'root' ? 'root' : inputs.goal === 'min' ? 'minimum' : 'maximum'} near x = ${short(run.summary.x, 5)}` : ''}.`
+    : 'Graph unavailable until the function is valid.';
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <h1>{title}</h1>
-        <p className="lead">{subtitle}</p>
+    <div className="screen">
+      <header className="screen-head">
+        <div>
+          <p className="eyebrow">{method === 'bisection' ? 'Main method' : 'Additional method'}</p>
+          <h1>{title}</h1>
+          <p className="muted">{subtitle}</p>
+        </div>
       </header>
 
-      <Panel title="Function" id="inputs">
-        <FunctionInput />
-        <Params method={method} />
-        <div className="run-row">
-          <button type="button" className="btn btn-primary" onClick={() => doRun({ autoplay: true })}>
-            {runLabel}
-          </button>
-          {formError && (
-            <p className="msg error" role="alert">
-              {formError}
-            </p>
-          )}
-        </div>
-      </Panel>
-
-      <Panel
-        title="Graph"
-        id="graph"
-        actions={
-          <div className="legend">
-            <span className={`legend-item ${method === 'bisection' ? 'accent' : 'paper'}`}>
-              <span className={`legend-mark ${method === 'bisection' ? 'square' : 'diamond dashed'}`} aria-hidden />
-              {method === 'bisection' ? 'Bisection steps' : 'Secant steps'}
-            </span>
-          </div>
-        }
-      >
-        {fb ? (
-          <Graph
-            panels={panels}
-            fitRange={fitRange}
-            fitKey={fitKey}
-            fitNonce={fitNonce}
-            height={graphH}
-            ariaLabel={summaryLine}
-            handles={
-              method === 'bisection'
-                ? {
-                    a: aView,
-                    b: bView,
-                    onChange: (a, b) => {
-                      live.current = !!run;
-                      setInputs({ a: String(a), b: String(b) });
-                    },
-                  }
-                : undefined
+      <div className="method-layout">
+        <aside className="col-inputs">
+          <Panel
+            title="Inputs"
+            id="inputs"
+            actions={
+              mobile ? (
+                <button type="button" className="btn btn-sm btn-ghost" aria-expanded={inputsOpen} onClick={() => setInputsOpen((o) => !o)}>
+                  {inputsOpen ? 'Hide' : 'Show'}
+                </button>
+              ) : undefined
             }
-            onPick={method === 'secant' || predictOn ? onPick : undefined}
-            pickHint={
-              predictOn
-                ? 'Click the graph where you think x* is.'
-                : method === 'secant'
-                  ? 'Click to set x₀. Shift-click to set x₁.'
-                  : 'Drag a or b to change the interval.'
+          >
+            {(inputsOpen || !mobile) && (
+              <>
+                <FunctionInput />
+                <div className="divider" />
+                <Params method={method} />
+              </>
+            )}
+            <div className="run-bar">
+              {formError && (
+                <p className="msg error" role="alert">
+                  <Icon name="alert" size={13} /> {formError}
+                </p>
+              )}
+              <button type="button" className="btn btn-accent btn-lg btn-block" onClick={() => doRun({ autoplay: true })}>
+                <Icon name="play" size={16} /> START
+              </button>
+              <p className="muted small center">Enter in any field also runs</p>
+            </div>
+          </Panel>
+        </aside>
+
+        <div className="col-main">
+          <Panel
+            title="Graph"
+            id="graph"
+            actions={
+              <div className="legend">
+                <span className={`legend-item ${method === 'bisection' ? 'accent' : 'paper'}`}>
+                  <span className={`legend-mark ${method === 'bisection' ? 'square' : 'diamond dashed'}`} aria-hidden />
+                  {method === 'bisection' ? 'Bisection' : 'Secant'}
+                </span>
+              </div>
             }
-          />
-        ) : (
-          <p className="empty">The graph appears once the function is valid.</p>
-        )}
-        <p className="sr-only">{summaryLine}</p>
-        <PlaybackBar pb={pb} />
-        {stale && <p className="msg hint">The inputs changed. Press {runLabel} to update the results.</p>}
-        <div className="check-row">
-          <Toggle checked={settings.narrator} onChange={(v) => setSetting('narrator', v)} label="Explain each step" />
-          <Toggle checked={predictOn} onChange={setPredictOn} label="Let me predict the answer first" />
-        </div>
-        {settings.narrator && (
-          <p className="narrator" aria-live="polite">
-            <strong>{pb.step === 0 ? 'Start.' : `Step ${pb.step}.`}</strong> {narrate(graphRun && graphRun.method === method ? (graphRun as never) : null, pb.step)}
-          </p>
-        )}
-        {predictOn && (
-          <div className="predict">
-            <p>
-              Click the graph where you think x* is{guessX !== null ? ` (your guess is ${short(guessX, 5)})` : ''}. You can also guess how many iterations it will take. Then press {runLabel}.
-            </p>
-            <label className="inline-field">
-              Iterations you expect
-              <input value={guessIters} inputMode="numeric" onChange={(e) => setGuessIters(e.target.value)} data-run="off" />
-            </label>
-            {predictResult && <p className="predict-result">{predictResult}</p>}
+          >
+            {fb ? (
+              <Graph
+                panels={panels}
+                fitRange={fitRange}
+                fitKey={fitKey}
+                fitNonce={fitNonce}
+                height={graphH}
+                ariaLabel={summaryLine}
+                handles={
+                  method === 'bisection'
+                    ? {
+                        a: aView,
+                        b: bView,
+                        onChange: (a, b) => {
+                          live.current = !!run;
+                          setInputs({ a: String(a), b: String(b) });
+                        },
+                      }
+                    : undefined
+                }
+                onPick={method === 'secant' || predictOn ? onPick : undefined}
+                pickHint={
+                  predictOn
+                    ? 'Predict mode: click where you think x* is'
+                    : method === 'secant'
+                      ? 'Click to set x₀ · Shift+click to set x₁'
+                      : 'Drag the a / b handles to change the bracket'
+                }
+              />
+            ) : (
+              <div className="graph-empty">Fix the function to see its graph.</div>
+            )}
+            <p className="sr-only">{summaryLine}</p>
+            <PlaybackBar pb={pb} />
+            {stale && (
+              <p className="msg hint stale">
+                <Icon name="info" size={13} /> Inputs changed. Press START to update the run.
+              </p>
+            )}
+            <div className="narrator-row">
+              <Toggle checked={settings.narrator} onChange={(v) => setSetting('narrator', v)} label="What just happened?" />
+              <Toggle checked={predictOn} onChange={setPredictOn} label="Predict mode" />
+            </div>
+            {settings.narrator && (
+              <div className="narrator" aria-live="polite">
+                <span className="narrator-step">{pb.step === 0 ? 'Setup' : `Step ${pb.step}`}</span>
+                <p>{narrate(graphRun && graphRun.method === method ? (graphRun as never) : null, pb.step)}</p>
+              </div>
+            )}
+            {predictOn && (
+              <div className="predict">
+                <p className="small">
+                  Click the graph to guess where x* is{guessX !== null ? ` (current guess: ${short(guessX, 5)})` : ''}, and optionally predict the iteration count. Then press START.
+                </p>
+                <label className="inline-field">
+                  Iterations guess
+                  <input value={guessIters} inputMode="numeric" onChange={(e) => setGuessIters(e.target.value)} data-run="off" />
+                </label>
+                {predictResult && <p className="predict-result">{predictResult}</p>}
+              </div>
+            )}
+          </Panel>
+
+          <div className="results-split">
+            <Panel title="Results" id="results" className="results-panel">
+              <Results run={run} decimals={settings.decimals} sci={settings.sci} extra={extra} />
+            </Panel>
+            <Panel title="Iteration table" id="table" className="table-panel">
+              <IterationTable
+                run={run}
+                step={pb.step}
+                onStep={pb.setStep}
+                decimals={settings.decimals}
+                sci={settings.sci}
+                filename={`${method}-iterations`}
+              />
+            </Panel>
           </div>
-        )}
-      </Panel>
-
-      <Panel title="Result" id="results">
-        <Results run={run} decimals={settings.decimals} sci={settings.sci} extra={extra} />
-      </Panel>
-
-      <Panel title="Iterations" id="table">
-        <IterationTable run={run} step={pb.step} onStep={pb.setStep} decimals={settings.decimals} sci={settings.sci} filename={`${method}-iterations`} />
-      </Panel>
+        </div>
+      </div>
     </div>
   );
 }

@@ -10,13 +10,14 @@ import { bisectionPanels, secantPanels } from '../graph/overlays';
 import Results from '../components/Results';
 import Icon from '../components/Icon';
 import { Field, Panel } from '../components/ui';
+import { navigate } from '../lib/useRoute';
 import { short } from '../lib/format';
 
-function Stars({ n }: { n: number }) {
+function Stars({ n, size = 16 }: { n: number; size?: number }) {
   return (
-    <span className="stars" role="img" aria-label={`${n} of 3 stars`}>
+    <span className="stars" aria-label={`${n} of 3 stars`}>
       {[0, 1, 2].map((i) => (
-        <Icon key={i} name="star" size={15} className={i < n ? 'on' : 'off'} />
+        <Icon key={i} name="star" size={size} className={i < n ? 'on' : 'off'} />
       ))}
     </span>
   );
@@ -33,73 +34,77 @@ function LevelList() {
   const reset = useStore((s) => s.resetProgress);
   const total = Object.values(stars).reduce((a, b) => a + b, 0);
   return (
-    <div className="page">
-      <header className="page-head">
-        <h1>Levels</h1>
-        <p className="lead">
-          Each level gives you a function and a goal. You have {total} of {LEVELS.length * 3} stars.
-        </p>
+    <div className="screen">
+      <header className="screen-head">
+        <div>
+          <p className="eyebrow">Practice</p>
+          <h1>Levels</h1>
+          <p className="muted">Short challenges that build intuition. Free-play modes are always open.</p>
+        </div>
+        <div className="hud">
+          <Icon name="star" size={18} className="on" />
+          <b>{total}</b>
+          <span className="muted">/ {LEVELS.length * 3}</span>
+        </div>
       </header>
 
-      <section className="section">
-        <h2>How to earn stars</h2>
-        <ul className="plain-list">
-          {STAR_RULES.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ul>
-      </section>
+      <div className="rules">
+        {STAR_RULES.map((r) => (
+          <span key={r} className="chip chip-ghost">
+            {r}
+          </span>
+        ))}
+      </div>
 
       {TIERS.map((tier) => (
-        <section key={tier} className="section">
-          <h2>{tier}</h2>
-          <ul className="row-list">
+        <section key={tier} className="tier">
+          <h2 className="tier-title">{tier}</h2>
+          <div className="level-grid">
             {LEVELS.filter((l) => l.tier === tier).map((l) => (
-              <li key={l.id} className="row">
-                <div className="row-main">
-                  <a href={`#/levels/${l.id}`} className="row-title">
-                    {l.title}
-                  </a>
-                  <p className="small">{l.objective}</p>
-                  <p className="small muted">
-                    {l.method === 'bisection' ? 'Bisection' : 'Secant'} on <span className="mono">f(x) = {l.expr}</span>. Par is {l.par} iterations.
-                  </p>
+              <button key={l.id} type="button" className="level-card" onClick={() => navigate('levels', l.id)}>
+                <div className="level-top">
+                  <span className={`method-tag ${l.method}`}>{l.method === 'bisection' ? 'Bisection' : 'Secant'}</span>
+                  <Stars n={stars[l.id] ?? 0} size={14} />
                 </div>
-                <Stars n={stars[l.id] ?? 0} />
-              </li>
+                <h3>{l.title}</h3>
+                <p className="mono small">f(x) = {l.expr}</p>
+                <p className="small muted">{l.objective}</p>
+                <span className="level-meta">
+                  par {l.par} · tol ≤ {l.tolMax.toExponential(0)}
+                </span>
+              </button>
             ))}
-          </ul>
+          </div>
         </section>
       ))}
 
-      <section className="section">
-        <h2>Badges</h2>
-        <ul className="row-list">
+      <Panel title="Badges" id="badges">
+        <div className="badge-grid">
           {BADGES.map((b) => {
             const has = badges.includes(b.id);
             return (
-              <li key={b.id} className={`row ${has ? '' : 'locked'}`}>
-                <div className="row-main">
-                  <span className="row-title">{b.name}</span>
+              <div key={b.id} className={`badge ${has ? 'has' : ''}`}>
+                <span className="badge-icon">
+                  <Icon name={has ? 'star' : 'lock'} size={18} />
+                </span>
+                <div>
+                  <b>{b.name}</b>
                   <p className="small muted">{b.description}</p>
                 </div>
-                <span className="small">{has ? 'Earned' : 'Not earned yet'}</span>
-              </li>
+              </div>
             );
           })}
-        </ul>
-        <p>
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => {
-              if (window.confirm('Reset all stars and badges?')) reset();
-            }}
-          >
-            Reset my stars and badges
-          </button>
-        </p>
-      </section>
+        </div>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => {
+            if (window.confirm('Reset all stars and badges?')) reset();
+          }}
+        >
+          Reset progress
+        </button>
+      </Panel>
     </div>
   );
 }
@@ -125,10 +130,10 @@ function LevelPlay({ level }: { level: Level }) {
     const b = parseNum(q);
     const t = parseNum(tol);
     if (!Number.isFinite(a) || !Number.isFinite(b)) return setErr('Enter two numbers.');
-    if (level.method === 'bisection' && a >= b) return setErr('The left endpoint must be smaller than the right endpoint.');
+    if (level.method === 'bisection' && a >= b) return setErr('Left endpoint must be smaller than right endpoint.');
     if (level.method === 'secant' && a === b) return setErr('x₀ and x₁ must be different.');
-    if (!Number.isFinite(t) || t <= 0) return setErr('The tolerance must be a positive number.');
-    if (t > level.tolMax * (1 + 1e-12)) return setErr(`This level needs a tolerance of ${level.tolMax} or smaller.`);
+    if (!Number.isFinite(t) || t <= 0) return setErr('Tolerance must be a positive number.');
+    if (t > level.tolMax * (1 + 1e-12)) return setErr(`This level needs tolerance ≤ ${level.tolMax}.`);
     setErr(null);
     const r: RunResult =
       level.method === 'bisection'
@@ -140,22 +145,22 @@ function LevelPlay({ level }: { level: Level }) {
     const solved = r.status === 'CONVERGED' && !!r.summary && Math.abs(r.summary.x - level.target) <= Math.max(level.tolMax * 5, 1e-7);
     if (solved) {
       stars = 1;
-      lines.push(`You solved it: x* ≈ ${short(r.summary!.x, 8)}, and the target is ${short(level.target, 8)}.`);
+      lines.push(`Solved: x* ≈ ${short(r.summary!.x, 8)} (target ${short(level.target, 8)}).`);
       if (r.iterations.length <= level.par) {
         stars++;
-        lines.push(`It took ${r.iterations.length} iterations, which is within par (${level.par}).`);
-      } else lines.push(`It took ${r.iterations.length} iterations, and par is ${level.par}. ${level.hint}`);
+        lines.push(`Efficient: ${r.iterations.length} iterations ≤ par ${level.par}.`);
+      } else lines.push(`${r.iterations.length} iterations: par is ${level.par}. ${level.hint}`);
       const g = parseInt(pred, 10);
       if (Number.isFinite(g)) {
         if (Math.abs(g - r.iterations.length) <= 2) {
           stars++;
           award('predictor');
-          lines.push(`Your prediction of ${g} was within 2.`);
-        } else lines.push(`Your prediction of ${g} was off by ${Math.abs(g - r.iterations.length)}.`);
-      } else lines.push('Enter a prediction before you run to earn the third star.');
+          lines.push(`Prediction ${g} was within ±2.`);
+        } else lines.push(`Prediction ${g} was off by ${Math.abs(g - r.iterations.length)}.`);
+      } else lines.push('Tip: enter a prediction before running for the third star.');
       setStars(level.id, stars);
     } else {
-      lines.push(r.status === 'CONVERGED' ? `The method converged to x* ≈ ${short(r.summary!.x, 6)}, but that is not the target.` : r.message);
+      lines.push(r.status === 'CONVERGED' ? `Converged to x* ≈ ${short(r.summary!.x, 6)}, but that is not the target.` : r.message);
       lines.push(level.hint);
       if (level.tier === 'Traps') award('trap-spotter');
     }
@@ -174,71 +179,76 @@ function LevelPlay({ level }: { level: Level }) {
   }, [fb, run, viewA, viewB, a, b, level]);
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <p>
-          <a href="#/levels">
-            All levels
-          </a>
-        </p>
-        <h1>{level.title}</h1>
-        <p className="lead">{level.objective}</p>
-        <p className="small muted">
-          Your best: {best} of 3 stars. Par is {level.par} iterations.
-        </p>
-      </header>
-
-      <form
-        className="section"
-        onSubmit={(e) => {
-          e.preventDefault();
-          go();
-        }}
-      >
-        <p>
-          {level.method === 'bisection' ? 'Bisection' : 'Secant'} on <span className="mono">f(x) = {level.expr}</span>
-        </p>
-        <div className="grid-4">
-          <Field label={level.method === 'bisection' ? 'Left endpoint a' : 'First guess x₀'} value={p} onChange={setP} />
-          <Field label={level.method === 'bisection' ? 'Right endpoint b' : 'Second guess x₁'} value={q} onChange={setQ} />
-          <Field label={`Tolerance (at most ${level.tolMax})`} value={tol} onChange={setTol} />
-          <Field label="Iterations you expect" value={pred} onChange={setPred} inputMode="numeric" />
-        </div>
-        <div className="run-row">
-          <button type="submit" className="btn btn-primary">
-            Run
+    <div className="screen">
+      <header className="screen-head">
+        <div>
+          <button type="button" className="link-btn back" onClick={() => navigate('levels')}>
+            ← All levels
           </button>
-          {err && (
-            <p className="msg error" role="alert">
-              {err}
-            </p>
-          )}
+          <p className="eyebrow">
+            {level.tier} · {level.method === 'bisection' ? 'Bisection' : 'Secant'}
+          </p>
+          <h1>{level.title}</h1>
+          <p className="muted">{level.objective}</p>
         </div>
-      </form>
-
-      {result && (
-        <section className="section level-result" role="status" aria-live="polite">
-          <h2>You earned {result.stars} of 3 stars.</h2>
-          {result.lines.map((l) => (
-            <p key={l}>{l}</p>
-          ))}
-        </section>
-      )}
-
-      <Panel title="Graph" id="lv-graph">
-        {fb && (
-          <Graph
-            panels={panels}
-            fitRange={[viewA, viewB]}
-            fitKey={`${level.id}|${run ? run.iterations.length : 0}`}
-            height={level.method === 'secant' ? 440 : 360}
-            ariaLabel={`Graph of f(x) = ${level.expr}`}
-          />
-        )}
-      </Panel>
-      <Panel title="Result" id="lv-res">
-        <Results run={run} decimals={decimals} sci={false} />
-      </Panel>
+        <div className="hud">
+          <span className="muted small">Best</span>
+          <Stars n={best} />
+        </div>
+      </header>
+      <div className="method-layout">
+        <aside className="col-inputs">
+          <Panel title="Your move" id="lv-in">
+            <p className="mono">f(x) = {level.expr}</p>
+            <div className="grid-2">
+              <Field label={level.method === 'bisection' ? 'a' : 'x₀'} value={p} onChange={setP} />
+              <Field label={level.method === 'bisection' ? 'b' : 'x₁'} value={q} onChange={setQ} />
+            </div>
+            <Field label={`Tolerance (≤ ${level.tolMax})`} value={tol} onChange={setTol} />
+            <Field label="Predict iterations (optional)" value={pred} onChange={setPred} inputMode="numeric" />
+            {err && (
+              <p className="msg error" role="alert">
+                <Icon name="alert" size={13} /> {err}
+              </p>
+            )}
+            <button type="button" className="btn btn-accent btn-lg btn-block" onClick={go}>
+              <Icon name="play" size={16} /> RUN
+            </button>
+            <ul className="rule-list small muted">
+              {STAR_RULES.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+              <li>Par for this level: {level.par} iterations</li>
+            </ul>
+          </Panel>
+        </aside>
+        <div className="col-main">
+          {result && (
+            <div className={`level-result ${result.stars ? 'win' : ''}`} role="status" aria-live="polite">
+              <Stars n={result.stars} size={22} />
+              <div>
+                {result.lines.map((l) => (
+                  <p key={l}>{l}</p>
+                ))}
+              </div>
+            </div>
+          )}
+          <Panel title="Graph" id="lv-graph">
+            {fb && (
+              <Graph
+                panels={panels}
+                fitRange={[viewA, viewB]}
+                fitKey={`${level.id}|${run ? run.iterations.length : 0}`}
+                height={level.method === 'secant' ? 460 : 380}
+                ariaLabel={`Graph of f(x) = ${level.expr}`}
+              />
+            )}
+          </Panel>
+          <Panel title="Results" id="lv-res">
+            <Results run={run} decimals={decimals} sci={false} />
+          </Panel>
+        </div>
+      </div>
     </div>
   );
 }

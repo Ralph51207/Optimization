@@ -27,8 +27,8 @@ export interface Settings {
   showDf: boolean;
   showD2f: boolean;
   narrator: boolean;
+  effects: boolean;
   speed: number;
-  theme: 'light' | 'dark';
 }
 
 export interface Toast {
@@ -43,9 +43,6 @@ interface State {
   stars: Record<string, number>;
   badges: BadgeId[];
   toasts: Toast[];
-  /** Set by the Home form: the Bisection page runs once as soon as it opens. */
-  autoRun: boolean;
-  setAutoRun: (v: boolean) => void;
   setInput: <K extends keyof Inputs>(key: K, value: Inputs[K]) => void;
   setInputs: (patch: Partial<Inputs>) => void;
   setSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
@@ -79,8 +76,8 @@ const DEFAULT_SETTINGS: Settings = {
   showDf: false,
   showD2f: false,
   narrator: true,
+  effects: true,
   speed: 1,
-  theme: 'light',
 };
 
 let toastId = 1;
@@ -93,8 +90,6 @@ export const useStore = create<State>()(
       stars: {},
       badges: [],
       toasts: [],
-      autoRun: false,
-      setAutoRun: (v) => set({ autoRun: v }),
       setInput: (key, value) => set((s) => ({ inputs: { ...s.inputs, [key]: value } })),
       setInputs: (patch) => set((s) => ({ inputs: { ...s.inputs, ...patch } })),
       setSetting: (key, value) => set((s) => ({ settings: { ...s.settings, [key]: value } })),
@@ -115,7 +110,7 @@ export const useStore = create<State>()(
         const def = BADGES.find((b) => b.id === id)!;
         set((s) => ({
           badges: [...s.badges, id],
-          toasts: [...s.toasts, { id: toastId++, title: `You earned the ${def.name} badge.`, body: def.description }],
+          toasts: [...s.toasts, { id: toastId++, title: `Badge unlocked: ${def.name}`, body: def.description }],
         }));
       },
       setStars: (levelId, stars) =>
@@ -134,7 +129,6 @@ export const useStore = create<State>()(
           inputs: { ...DEFAULT_INPUTS, ...(p.inputs ?? {}) },
           settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) },
           toasts: [],
-          autoRun: false,
         };
       },
     },

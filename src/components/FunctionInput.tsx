@@ -5,6 +5,7 @@ import { useProblem } from '../store/useProblem';
 import { exprToPoly, polyToExpr } from '../parser/parse';
 import { parseNum } from '../lib/numbers';
 import { CATEGORIES, PRESETS } from '../content/presets';
+import Icon from './Icon';
 import { Segmented } from './ui';
 
 const KEYS: { label: string; insert: string; caret?: number }[] = [
@@ -32,8 +33,7 @@ function Tex({ tex, className }: { tex: string; className?: string }) {
   return <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-/** `presetIds` limits the example list (Home shows five); without it every example is listed by category. */
-export default function FunctionInput({ showPresets = true, presetIds }: { showPresets?: boolean; presetIds?: string[] }) {
+export default function FunctionInput({ showPresets = true }: { showPresets?: boolean }) {
   const inputs = useStore((s) => s.inputs);
   const setInput = useStore((s) => s.setInput);
   const setInputs = useStore((s) => s.setInputs);
@@ -83,13 +83,14 @@ export default function FunctionInput({ showPresets = true, presetIds }: { showP
     setInput('polyCoeffs', next);
   };
 
+  const parsedOk = problem.parsed.ok;
   const presetId = PRESETS.find((p) => p.expr.replace(/\s/g, '') === problem.exprText.replace(/\s/g, ''))?.id ?? '';
 
   return (
     <div className="fn-input">
       {showPresets && (
         <div className="field">
-          <label htmlFor={`${id}-preset`}>Example</label>
+          <label htmlFor={`${id}-preset`}>Load example</label>
           <select
             id={`${id}-preset`}
             value={presetId}
@@ -98,37 +99,29 @@ export default function FunctionInput({ showPresets = true, presetIds }: { showP
               if (p) loadPreset(p);
             }}
           >
-            <option value="">Choose an example function</option>
-            {presetIds
-              ? presetIds.map((pid) => {
-                  const p = PRESETS.find((q) => q.id === pid)!;
-                  return (
-                    <option key={p.id} value={p.id}>
-                      {p.expr} on [{p.a}, {p.b}]
-                    </option>
-                  );
-                })
-              : CATEGORIES.map((cat) => (
-                  <optgroup key={cat} label={cat}>
-                    {PRESETS.filter((p) => p.category === cat).map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.expr} on [{p.a}, {p.b}]
-                        {p.trap ? ' (hard case)' : ''}
-                      </option>
-                    ))}
-                  </optgroup>
+            <option value="">Choose a preset…</option>
+            {CATEGORIES.map((cat) => (
+              <optgroup key={cat} label={cat}>
+                {PRESETS.filter((p) => p.category === cat).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.trap ? '⚠ Trap · ' : ''}
+                    {p.expr} on [{p.a}, {p.b}]
+                  </option>
                 ))}
+              </optgroup>
+            ))}
           </select>
+          {presetId && <p className="msg hint">{PRESETS.find((p) => p.id === presetId)!.note}</p>}
         </div>
       )}
 
       <Segmented
-        label="How to enter the function"
+        label="Function input mode"
         value={inputs.inputTab}
         onChange={switchTab}
         options={[
-          { value: 'expr', label: 'Type a formula' },
-          { value: 'poly', label: 'Enter coefficients' },
+          { value: 'expr', label: 'Expression' },
+          { value: 'poly', label: 'Polynomial' },
         ]}
       />
 
@@ -148,10 +141,13 @@ export default function FunctionInput({ showPresets = true, presetIds }: { showP
               autoCapitalize="off"
               aria-invalid={!!problem.errors.expr}
               aria-describedby={`${id}-expr-msg`}
-              placeholder="For example (x-2)^2 or cos(x)"
+              placeholder="e.g. (x-2)^2, cos(x), x*exp(-x)"
             />
+            <span className={`valid-mark ${parsedOk ? 'ok' : 'bad'}`} aria-hidden>
+              <Icon name={parsedOk ? 'check' : 'x'} size={14} />
+            </span>
           </div>
-          <div className="keypad" role="group" aria-label="Insert a symbol">
+          <div className="keypad" role="group" aria-label="Insert symbol">
             {KEYS.map((k) => (
               <button key={k.label} type="button" onClick={() => insert(k)} aria-label={`Insert ${k.insert}`}>
                 {k.label}
@@ -162,7 +158,7 @@ export default function FunctionInput({ showPresets = true, presetIds }: { showP
       ) : (
         <div className="poly">
           <div className="field">
-            <label htmlFor={`${id}-deg`}>Degree of the polynomial</label>
+            <label htmlFor={`${id}-deg`}>Degree</label>
             <select id={`${id}-deg`} value={degree} onChange={(e) => setDegree(Number(e.target.value))}>
               {Array.from({ length: 10 }, (_, i) => i + 1).map((d) => (
                 <option key={d} value={d}>
@@ -211,12 +207,14 @@ export default function FunctionInput({ showPresets = true, presetIds }: { showP
                 <Tex tex={problem.parsed.derivativeTex} />
               </div>
             )}
-            {problem.parsed.bundle.derivativeSource === 'numerical' && (
-              <p className="msg hint">f′ could not be found exactly, so it is estimated numerically.</p>
-            )}
+            <span className={`chip ${problem.parsed.bundle.derivativeSource === 'numerical' ? 'chip-outline' : ''}`}>
+              f′: {problem.parsed.bundle.derivativeSource}
+            </span>
           </>
         ) : (
-          <p className="msg error">{problem.parsed.error}</p>
+          <p className="msg error">
+            <Icon name="alert" size={13} /> {problem.parsed.error}
+          </p>
         )}
       </div>
     </div>

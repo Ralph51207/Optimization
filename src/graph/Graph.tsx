@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RealFn } from '../engine/types';
-import { bgColor, color, fitY, niceStep, refreshPalette, tickLabel, ticks, type ColorTok } from './viewport';
-import { useStore } from '../store/store';
+import { color, fitY, INK, niceStep, tickLabel, ticks, type ColorTok } from './viewport';
 import { short } from '../lib/format';
 
 export interface CurveSpec {
@@ -69,7 +68,6 @@ export default function Graph({ panels, fitRange, fitKey, fitNonce = 0, handles,
   const drag = useRef<Drag | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const raf = useRef(0);
-  const theme = useStore((s) => s.settings.theme);
   const props = useRef({ panels, handles, onPick });
   props.current = { panels, handles, onPick };
 
@@ -113,7 +111,6 @@ export default function Graph({ panels, fitRange, fitKey, fitNonce = 0, handles,
     const dpr = window.devicePixelRatio || 1;
     const W = size.w;
     const H = size.h;
-    refreshPalette();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const { panels, handles } = props.current;
@@ -133,13 +130,15 @@ export default function Graph({ panels, fitRange, fitKey, fitNonce = 0, handles,
       ctx.beginPath();
       ctx.rect(0, top, W, h);
       ctx.clip();
-      ctx.fillStyle = bgColor();
+      ctx.fillStyle = INK;
+      ctx.fillRect(0, top, W, h);
+      ctx.fillStyle = color('paper', 0.02);
       ctx.fillRect(0, top, W, h);
 
       // grid
       const yStep = niceStep(yr / Math.max(2, h / 60));
       ctx.lineWidth = 1;
-      ctx.strokeStyle = color('paper', 0.05);
+      ctx.strokeStyle = color('paper', 0.035);
       ctx.beginPath();
       for (const x of ticks(v.xMin, v.xMax, xStep / 5)) {
         const px = Math.round(toPx(x)) + 0.5;
@@ -152,7 +151,7 @@ export default function Graph({ panels, fitRange, fitKey, fitNonce = 0, handles,
         ctx.lineTo(W, py);
       }
       ctx.stroke();
-      ctx.strokeStyle = color('paper', 0.1);
+      ctx.strokeStyle = color('paper', 0.08);
       ctx.beginPath();
       for (const x of ticks(v.xMin, v.xMax, xStep)) {
         const px = Math.round(toPx(x)) + 0.5;
@@ -182,13 +181,13 @@ export default function Graph({ panels, fitRange, fitKey, fitNonce = 0, handles,
 
       // y labels
       ctx.font = FONT;
-      ctx.fillStyle = color('paper', 0.62);
+      ctx.fillStyle = color('paper', 0.5);
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
       for (const y of ticks(yMin, yMax, yStep)) {
         const py = toPy(y);
-        // keep clear of the panel edges
-        if (py < top + 18 || py > top + h - 8) continue;
+        // keep clear of the panel edges and the zoom buttons in the top-left corner
+        if (py < top + (pi === 0 ? 50 : 18) || py > top + h - 8) continue;
         ctx.fillText(tickLabel(y, yStep), 6, py - 7);
       }
 
@@ -197,7 +196,7 @@ export default function Graph({ panels, fitRange, fitKey, fitNonce = 0, handles,
         if (o.kind === 'dim') {
           const x0 = toPx(o.x0);
           const x1 = toPx(o.x1);
-          ctx.fillStyle = color('paper', 0.07);
+          ctx.fillStyle = 'rgba(0,0,0,0.38)';
           ctx.fillRect(Math.min(x0, x1), top, Math.abs(x1 - x0), h);
         } else if (o.kind === 'band') {
           const x0 = toPx(o.x0);
@@ -272,13 +271,13 @@ export default function Graph({ panels, fitRange, fitKey, fitNonce = 0, handles,
 
       // panel label
       if (panel.label) {
-        ctx.font = '500 12px Inter, system-ui, sans-serif';
+        ctx.font = '600 12px Inter, system-ui, sans-serif';
         const tw = ctx.measureText(panel.label).width;
-        const lx = W - tw - 22;
-        ctx.fillStyle = bgColor();
+        const lx = pi === 0 ? W - tw - 22 : 52;
+        ctx.fillStyle = INK;
         roundRect(ctx, lx, top + 8, tw + 14, 22, 6);
         ctx.fill();
-        ctx.strokeStyle = color('paper', 0.18);
+        ctx.strokeStyle = color('paper', 0.2);
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.fillStyle = color('paper', 0.85);
@@ -305,7 +304,7 @@ export default function Graph({ panels, fitRange, fitKey, fitNonce = 0, handles,
           ctx.fillStyle = color('accent');
           roundRect(ctx, px - 11, ky - 11, 22, 22, 11);
           ctx.fill();
-          ctx.fillStyle = bgColor();
+          ctx.fillStyle = INK;
           ctx.font = '700 12px Inter, system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -337,7 +336,7 @@ export default function Graph({ panels, fitRange, fitKey, fitNonce = 0, handles,
       ctx.restore();
 
       // panel border
-      ctx.strokeStyle = color('paper', 0.14);
+      ctx.strokeStyle = color('paper', 0.08);
       ctx.lineWidth = 1;
       ctx.strokeRect(0.5, top + 0.5, W - 1, h - 1);
     });
@@ -345,7 +344,7 @@ export default function Graph({ panels, fitRange, fitKey, fitNonce = 0, handles,
     // shared x labels
     const bottom = rects[rects.length - 1].top + rects[rects.length - 1].h;
     ctx.font = FONT;
-    ctx.fillStyle = color('paper', 0.62);
+    ctx.fillStyle = color('paper', 0.5);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     for (const x of ticks(v.xMin, v.xMax, xStep)) {
@@ -367,7 +366,7 @@ export default function Graph({ panels, fitRange, fitKey, fitNonce = 0, handles,
       let ty = hv.py + 14;
       if (tx + tw > W - 4) tx = hv.px - tw - 14;
       if (ty + th > H - 4) ty = hv.py - th - 14;
-      ctx.fillStyle = bgColor(0.97);
+      ctx.fillStyle = 'rgba(2,16,12,0.94)';
       roundRect(ctx, tx, ty, tw, th, 8);
       ctx.fill();
       ctx.strokeStyle = color('paper', 0.18);
@@ -421,7 +420,7 @@ export default function Graph({ panels, fitRange, fitKey, fitNonce = 0, handles,
 
   useEffect(() => {
     schedule();
-  }, [panels, handles, schedule, theme]);
+  }, [panels, handles, schedule]);
 
   // ---------- interaction ----------
   const panelAt = (py: number) => {
@@ -593,18 +592,18 @@ export default function Graph({ panels, fitRange, fitKey, fitNonce = 0, handles,
         onPointerCancel={onPointerUp}
         onPointerLeave={onLeave}
       />
+      <div className="graph-tools">
+        {btn('+', 'Zoom in', () => zoomAt(size.w / 2, layout()[0].h / 2, 1 / 1.4, false))}
+        {btn('−', 'Zoom out', () => zoomAt(size.w / 2, layout()[0].h / 2, 1.4, false))}
+        {btn('FIT', 'Fit to interval', () => { fit(); schedule(); })}
+        {btn('RESET', 'Reset view', () => {
+          if (initialView.current) view.current = { ...initialView.current, ys: initialView.current.ys.map((y) => [...y] as [number, number]) };
+          else fit();
+          schedule();
+        })}
+      </div>
     </div>
-    <div className="graph-tools">
-      {btn('Zoom in', 'Zoom in', () => zoomAt(size.w / 2, layout()[0].h / 2, 1 / 1.4, false))}
-      {btn('Zoom out', 'Zoom out', () => zoomAt(size.w / 2, layout()[0].h / 2, 1.4, false))}
-      {btn('Fit', 'Fit the graph to the interval', () => { fit(); schedule(); })}
-      {btn('Reset view', 'Reset view', () => {
-        if (initialView.current) view.current = { ...initialView.current, ys: initialView.current.ys.map((y) => [...y] as [number, number]) };
-        else fit();
-        schedule();
-      })}
-      {pickHint && <span className="graph-hint">{pickHint}</span>}
-    </div>
+    {pickHint && <p className="graph-hint">{pickHint}</p>}
     </>
   );
 }
@@ -698,18 +697,25 @@ function drawOverlay(
       if (!ok(o.x, o.y)) break;
       const px = toPx(o.x);
       const py = clampY(toPy(o.y), top + 40, h - 40);
-      // Answer marker: a dot on the curve and a plain text label above it.
-      ctx.font = '600 12px Inter, system-ui, sans-serif';
-      const tw = ctx.measureText(o.label).width;
-      const left = px + tw + 10 > W ? px - tw - 8 : px + 8;
-      ctx.fillStyle = bgColor(0.85);
-      ctx.fillRect(left - 3, py - 30, tw + 6, 18);
+      ctx.strokeStyle = color(o.tone);
       ctx.fillStyle = color(o.tone);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px, py - 34);
+      ctx.stroke();
+      ctx.font = '600 12px "JetBrains Mono", monospace';
+      const tw = ctx.measureText(o.label).width + 14;
+      const left = px + tw + 4 > W ? px - tw : px;
+      roundRect(ctx, left, py - 34, tw, 20, 4);
+      ctx.fill();
+      ctx.fillStyle = INK;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(o.label, left, py - 21);
+      ctx.fillText(o.label, left + 7, py - 23.5);
       ctx.beginPath();
-      ctx.arc(px, py, 5, 0, Math.PI * 2);
+      ctx.fillStyle = color(o.tone);
+      ctx.arc(px, py, 4.5, 0, Math.PI * 2);
       ctx.fill();
       break;
     }

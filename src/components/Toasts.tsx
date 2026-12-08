@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useStore } from '../store/store';
+import Icon from './Icon';
 
-/** Short notice when a badge is earned. It closes by itself after a few seconds. */
 export default function Toasts() {
   const toasts = useStore((s) => s.toasts);
   const dismiss = useStore((s) => s.dismissToast);
@@ -14,11 +14,13 @@ export default function Toasts() {
     <div className="toasts" aria-live="polite">
       {toasts.slice(-2).map((t) => (
         <div key={t.id} className="toast">
-          <p>
-            <strong>{t.title}</strong> {t.body}
-          </p>
-          <button type="button" className="link-btn" onClick={() => dismiss(t.id)}>
-            Close
+          <Icon name="star" size={16} className="on" />
+          <div>
+            <b>{t.title}</b>
+            <p>{t.body}</p>
+          </div>
+          <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => dismiss(t.id)}>
+            <Icon name="x" size={12} />
           </button>
         </div>
       ))}

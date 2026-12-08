@@ -9,12 +9,14 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
   render() {
     if (this.state.error) {
       return (
-        <div className="page crash">
-          <h1>Something went wrong on this page.</h1>
-          <p>The other pages still work. Try a different input, or reload this page.</p>
-          <button type="button" className="btn btn-primary" onClick={() => this.setState({ error: null })}>
-            Reload this page
-          </button>
+        <div className="screen">
+          <div className="panel crash">
+            <h1>Something went wrong on this screen.</h1>
+            <p className="muted">The rest of the app still works. Try another input, or reset this screen.</p>
+            <button type="button" className="btn btn-accent" onClick={() => this.setState({ error: null })}>
+              Reset screen
+            </button>
+          </div>
         </div>
       );
     }

@@ -1,47 +1,18 @@
 import type { RealFn } from '../engine/types';
 
-/**
- * Canvas colors come from the page's CSS variables so the graph follows light/dark mode.
- *  - --graph-bg: graph background
- *  - --text:     main curve, Secant marks, labels
- *  - --accent:   Bisection marks and the answer marker
- */
+export const INK = '#04201a';
+export const PAPER = '#ffffff';
+export const ACCENT = '#34d399';
+
 export type ColorTok = 'accent' | 'paper' | 'muted';
 
-type RGB = [number, number, number];
-let palette: { bg: RGB; fg: RGB; accent: RGB } = { bg: [255, 255, 255], fg: [26, 29, 35], accent: [31, 86, 194] };
-
-function parseColor(v: string, fallback: RGB): RGB {
-  const s = v.trim();
-  const hex = /^#([0-9a-f]{6})$/i.exec(s);
-  if (hex) {
-    const n = parseInt(hex[1], 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  }
-  return fallback;
-}
-
-/** Re-read the theme colors. Called before every draw, so a theme switch shows on the next frame. */
-export function refreshPalette() {
-  if (typeof document === 'undefined') return;
-  const cs = getComputedStyle(document.documentElement);
-  palette = {
-    bg: parseColor(cs.getPropertyValue('--graph-bg'), palette.bg),
-    fg: parseColor(cs.getPropertyValue('--text'), palette.fg),
-    accent: parseColor(cs.getPropertyValue('--accent'), palette.accent),
-  };
-}
-
-const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-
 export function color(tok: ColorTok, alpha = 1): string {
-  if (tok === 'accent') return rgba(palette.accent, alpha);
-  if (tok === 'muted') return rgba(palette.fg, alpha * 0.45);
-  return rgba(palette.fg, alpha);
-}
-
-export function bgColor(alpha = 1): string {
-  return rgba(palette.bg, alpha);
+  const hex = tok === 'accent' ? ACCENT : PAPER;
+  const a = tok === 'muted' ? alpha * 0.45 : alpha;
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgba(${r},${g},${b},${a})`;
 }
 
 /** 1, 2, 5 x 10^k step close to `raw`. */

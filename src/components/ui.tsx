@@ -1,16 +1,19 @@
 import { useId, useState, type ReactNode } from 'react';
+import Icon from './Icon';
 import { copyText } from '../lib/download';
 import type { RunStatus } from '../engine/types';
 
-/** A plain page section: a heading, optional controls on the right, then content. */
 export function Panel({ title, actions, children, className = '', id }: { title: string; actions?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return (
-    <section className={`section ${className}`} aria-labelledby={id ? `${id}-title` : undefined}>
-      <div className="section-head">
-        <h2 id={id ? `${id}-title` : undefined}>{title}</h2>
-        {actions && <div className="section-actions">{actions}</div>}
-      </div>
-      {children}
+    <section className={`panel ${className}`} aria-labelledby={id ? `${id}-title` : undefined}>
+      <header className="panel-head">
+        <h2 className="panel-title" id={id ? `${id}-title` : undefined}>
+          <span className="dot" aria-hidden />
+          {title}
+        </h2>
+        {actions && <div className="panel-actions">{actions}</div>}
+      </header>
+      <div className="panel-body">{children}</div>
     </section>
   );
 }
@@ -57,7 +60,7 @@ export function Field({
       </div>
       {(error || hint) && (
         <p id={`${id}-msg`} className={error ? 'msg error' : 'msg hint'}>
-          {error || hint}
+          {error && <Icon name="alert" size={13} />} {error || hint}
         </p>
       )}
     </div>
@@ -101,8 +104,11 @@ export function Select<T extends string>({ label, value, options, onChange }: { 
 
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <label className="check">
+    <label className="toggle">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="track" aria-hidden>
+        <span className="thumb" />
+      </span>
       <span>{label}</span>
     </label>
   );
@@ -113,7 +119,7 @@ export function CopyButton({ text, label = 'Copy value' }: { text: string; label
   return (
     <button
       type="button"
-      className="copy-btn"
+      className="icon-btn"
       aria-label={label}
       title={label}
       onClick={async () => {
@@ -123,19 +129,19 @@ export function CopyButton({ text, label = 'Copy value' }: { text: string; label
         }
       }}
     >
-      {done ? 'Copied' : 'Copy'}
+      <Icon name={done ? 'check' : 'copy'} size={14} />
     </button>
   );
 }
 
-const STATUS_META: Record<RunStatus, { kind: 'ok' | 'warn' | 'fail'; label: string }> = {
-  CONVERGED: { kind: 'ok', label: 'Converged' },
-  MAX_ITERATIONS: { kind: 'warn', label: 'Stopped at the iteration limit' },
-  INVALID_BRACKET: { kind: 'fail', label: 'Invalid interval' },
-  FLAT_SECANT: { kind: 'fail', label: 'Flat secant line' },
-  DIVERGED: { kind: 'fail', label: 'Diverged' },
-  DOMAIN_ERROR: { kind: 'fail', label: 'Outside the domain' },
-  INVALID_INPUT: { kind: 'warn', label: 'Invalid input' },
+const STATUS_META: Record<RunStatus, { icon: string; kind: 'ok' | 'warn' | 'fail'; label: string }> = {
+  CONVERGED: { icon: 'check', kind: 'ok', label: 'Converged' },
+  MAX_ITERATIONS: { icon: 'alert', kind: 'warn', label: 'Max iterations' },
+  INVALID_BRACKET: { icon: 'x', kind: 'fail', label: 'Invalid bracket' },
+  FLAT_SECANT: { icon: 'x', kind: 'fail', label: 'Flat secant' },
+  DIVERGED: { icon: 'x', kind: 'fail', label: 'Diverged' },
+  DOMAIN_ERROR: { icon: 'x', kind: 'fail', label: 'Out of domain' },
+  INVALID_INPUT: { icon: 'alert', kind: 'warn', label: 'Invalid input' },
 };
 
 export function statusMeta(s: RunStatus) {
@@ -144,9 +150,14 @@ export function statusMeta(s: RunStatus) {
 
 export function StatusPill({ status }: { status: RunStatus }) {
   const m = STATUS_META[status];
-  return <span className={`status-text ${m.kind}`}>{m.label}</span>;
+  return (
+    <span className={`status-pill ${m.kind}`}>
+      <Icon name={m.icon} size={13} />
+      {m.label}
+    </span>
+  );
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="empty">{children}</p>;
+  return <div className="empty">{children}</div>;
 }
