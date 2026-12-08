@@ -71,4 +71,8 @@ export const LEVELS: Level[] = [
   },
 ];
 
-export const STAR_RULES = ['★ Solved: converged to the target within the tolerance', '★ Efficient: iterations ≤ par', '★ Predicted the iteration count within ±2'];
+export const STAR_RULES = [
+  'You get one star for reaching the target within the tolerance.',
+  'You get a second star if it takes no more iterations than par.',
+  'You get a third star if you predicted the number of iterations to within 2.',
+];

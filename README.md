@@ -96,24 +96,17 @@ When the fallback is used, the UI shows an "f′: numerical" badge. A test check
   - predict mode
   - 8 levels with 3-star scoring and 6 badges
   - Help pages and keyboard shortcuts
-  - a skippable boot splash
-  - an Effects ON/OFF switch; the app also respects `prefers-reduced-motion`
+  - light and dark mode; the app also respects `prefers-reduced-motion`
 
 ### Visual design
 
-The app uses a dark emerald theme with white accents. The group chose this in place of the spec's pixel style. It keeps the spec's "exactly 3 colors" rule:
+The interface is a plain, single-column tool. Pages are at most 920px wide, sections are separated by whitespace, and the copy is in sentence case.
 
-| Name | Color | Used for |
-|------|-------|----------|
-| Ink | `#04201a` | background |
-| Paper | `#ffffff` | text, lines, borders |
-| Accent | `#34d399` | interactive elements, Bisection, key results |
-
-Other rules:
-
-- Bisection is drawn in the accent color with solid lines and square markers. Secant is drawn in white with dashed lines and diamond markers.
-- Status is shown with icons and fill/outline/dashed styles, not with extra colors.
-- No gradients, glow or blurred shadows.
+- **Light theme by default**, with a dark theme. The footer link switches between them, and the choice is saved. All colors are CSS variables in `src/theme/styles.css`, and the graph reads the same variables, so it follows the theme too.
+- **One calm blue accent** for primary buttons, links and the answer marker. Errors use a single red. Everything else is a neutral gray scale.
+- **Inter** for text, with tabular numbers in tables and results. **JetBrains Mono** is used only for typed formulas.
+- Bisection is drawn in the accent color with a solid line and square markers. Secant uses the text color with a dashed line and diamond markers, so the two methods can be told apart without relying on color.
+- No gradients, shadows, glows, uppercase labels or decorative animation. The only motion is a short color change when a button is pressed or hovered.
 
 ## How to run
 

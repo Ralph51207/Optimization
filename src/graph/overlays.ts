@@ -100,7 +100,7 @@ export function secantPanels(run: SecantRun | null, fb: FunctionBundle, step: nu
     if (run?.escapedAt !== undefined) fOver.push({ kind: 'vline', x: run.escapedAt, tone: 'paper', dashed: true, label: 'escaped here' });
     return [
       { id: 'f', label: 'f(x)', curves: baseCurves(fb, { ...opts, showDf: false }), overlays: fOver },
-      { id: 'g', label: `${gl}(x) · secant lines`, curves: [{ fn: g, label: `${gl}(x)`, color: 'paper', width: 2.25 }], overlays: gOver, includeZero: true },
+      { id: 'g', label: `${gl}(x) with secant lines`, curves: [{ fn: g, label: `${gl}(x)`, color: 'paper', width: 2.25 }], overlays: gOver, includeZero: true },
     ];
   }
   if (done) gOver.push({ kind: 'flag', x: run!.summary!.x, y: 0, label: `root ≈ ${short(run!.summary!.x, 6)}`, tone: 'accent' });
@@ -134,10 +134,13 @@ export function versusPanels(bis: BisectionRun | null, sec: SecantRun | null, fb
     bottom.push({ kind: 'point', x: it.xPrev, y: it.gPrev, shape: 'diamond', tone: 'paper', filled: false });
   }
   if (bis && bs === bi.length && bis.status === 'CONVERGED' && bis.summary) {
-    top.push({ kind: 'flag', x: bis.summary.x, y: bis.summary.fx, label: `B ≈ ${short(bis.summary.x, 5)}`, tone: 'accent' });
+    top.push({ kind: 'flag', x: bis.summary.x, y: bis.summary.fx, label: `Bisection ≈ ${short(bis.summary.x, 5)}`, tone: 'accent' });
   }
   if (sec && ss === si.length && sec.status === 'CONVERGED' && sec.summary) {
-    top.push({ kind: 'point', x: sec.summary.x, y: sec.summary.fx, shape: 'diamond', tone: 'paper', size: 13, label: `S ≈ ${short(sec.summary.x, 5)}` });
+    const bx = bis && bs === bi.length && bis.status === 'CONVERGED' && bis.summary ? bis.summary.x : NaN;
+    const same = Number.isFinite(bx) && Math.abs(bx - sec.summary.x) < 1e-3 * Math.max(1, Math.abs(bx));
+    // When both land on the same point, one label is enough.
+    top.push({ kind: 'point', x: sec.summary.x, y: sec.summary.fx, shape: 'diamond', tone: 'paper', size: 13, label: same ? undefined : `Secant ≈ ${short(sec.summary.x, 5)}` });
   }
   return [
     { id: 'f', label: 'f(x)', curves: [{ fn: fb.f, label: 'f(x)', color: 'paper', width: 2.75 }], overlays: top },

@@ -3,7 +3,7 @@ import { short } from '../lib/format';
 
 /** One or two plain sentences per step, generated from the actual numbers. */
 export function narrate(run: BisectionRun | SecantRun | null, step: number): string {
-  if (!run) return 'Set up a function and press START. I will explain every step here.';
+  if (!run) return 'Run the method, and each step will be explained here.';
   if (run.iterations.length === 0) return run.message;
   step = Math.max(0, Math.min(step, run.iterations.length));
   if (run.method === 'bisection') {

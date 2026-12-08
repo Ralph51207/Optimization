@@ -3,7 +3,6 @@ import { useStore } from '../store/store';
 import { useProblem } from '../store/useProblem';
 import {
   bisectionErrors,
-  label,
   referenceAnswer,
   runBisection,
   runSecant,
@@ -23,13 +22,11 @@ import FunctionInput from '../components/FunctionInput';
 import Params from '../components/Params';
 import IterationTable from '../components/IterationTable';
 import PlaybackBar from '../components/PlaybackBar';
-import Icon from '../components/Icon';
-import { Empty, Panel, Segmented, StatusPill } from '../components/ui';
+import { Empty, Panel, Segmented, Select, StatusPill, statusMeta } from '../components/ui';
 import { usePlayback } from '../lib/usePlayback';
 import { useShortcuts } from '../lib/useShortcuts';
 import { useMedia, useReducedMotion } from '../lib/useMedia';
 import { fmt, short } from '../lib/format';
-import { navigate } from '../lib/useRoute';
 import { CATEGORIES, PRESETS, type Category } from '../content/presets';
 import { parseCached } from '../lib/parseCache';
 import { downloadText, toCSV } from '../lib/download';
@@ -49,22 +46,18 @@ interface Duel {
 export default function VersusScreen({ sub }: { sub: string }) {
   const tab = sub === 'arena' ? 'arena' : 'duel';
   return (
-    <div className="screen">
-      <header className="screen-head">
-        <div>
-          <p className="eyebrow">Compare mode</p>
-          <h1>Versus</h1>
-          <p className="muted">Both methods, same function, same tolerance. Head-to-head.</p>
-        </div>
-        <Segmented
-          label="Versus view"
-          value={tab}
-          onChange={(v) => navigate('versus', v === 'arena' ? 'arena' : '')}
-          options={[
-            { value: 'duel', label: 'Head-to-head' },
-            { value: 'arena', label: 'Arena (all presets)' },
-          ]}
-        />
+    <div className="page">
+      <header className="page-head">
+        <h1>Compare both methods</h1>
+        <p className="lead">Run Bisection and Secant on the same function with the same tolerance, and see which one does better.</p>
+        <nav className="tabs" aria-label="Comparison view">
+          <a href="#/versus" aria-current={tab === 'duel' ? 'page' : undefined}>
+            One function
+          </a>
+          <a href="#/versus/arena" aria-current={tab === 'arena' ? 'page' : undefined}>
+            All example functions
+          </a>
+        </nav>
       </header>
       {tab === 'duel' ? <Duel /> : <Arena />}
     </div>
@@ -72,12 +65,8 @@ export default function VersusScreen({ sub }: { sub: string }) {
 }
 
 function WinnerCell({ w, me }: { w: Winner; me: 'bisection' | 'secant' }) {
-  if (w === 'tie') return <span className="win tie">tie</span>;
-  if (w === me) return (
-    <span className="win yes">
-      <Icon name="star" size={12} /> best
-    </span>
-  );
+  if (w === 'tie') return <span className="win">(tie)</span>;
+  if (w === me) return <span className="win best">(better)</span>;
   return null;
 }
 
@@ -114,7 +103,7 @@ function Duel() {
     const bis = runBisection(fb, { fnText: problem.exprText, a, b, tol, maxIter, criterion: inputs.bisCriterion, goal: inputs.goal });
     const sec = runSecant(fb, { fnText: problem.exprText, x0, x1, tol, maxIter, criterion: inputs.secCriterion, goal: inputs.goal, mode: 'optimize', windowWidth: b - a });
     const ref = referenceAnswer(fb, a, b, inputs.goal, x0, x1);
-    autoplay.current = settings.effects && !reduced;
+    autoplay.current = !reduced;
     setDuel({ bis, sec, ref, fb, a, b, x0, x1, tol });
     award('showdown');
   };
@@ -160,146 +149,130 @@ function Duel() {
   );
   const d = settings.decimals;
   const cls = (r: BisectionRun | SecantRun) =>
-    r.summary ? { 'local-min': 'local min', 'local-max': 'local max', inconclusive: 'inconclusive', 'n/a': '—' }[r.summary.classification] : '—';
+    r.summary ? { 'local-min': 'Local minimum', 'local-max': 'Local maximum', inconclusive: 'Unclear', 'n/a': '—' }[r.summary.classification] : '—';
 
   return (
-    <div className="method-layout">
-      <aside className="col-inputs">
-        <Panel title="Shared setup" id="vs-inputs">
-          <FunctionInput />
-          <div className="divider" />
-          <Params method="versus" />
-          <p className="muted small">Secant runs in optimization mode (on f′) so both methods chase the same stationary point.</p>
-          <div className="run-bar">
-            {formError && (
-              <p className="msg error" role="alert">
-                <Icon name="alert" size={13} /> {formError}
-              </p>
-            )}
-            <button type="button" className="btn btn-accent btn-lg btn-block" onClick={run}>
-              <Icon name="play" size={16} /> START BOTH
-            </button>
-          </div>
-        </Panel>
-      </aside>
-
-      <div className="col-main">
-        <Panel title="Scoreboard" id="score">
-          {duel && sb ? (
-            <>
-              <div className="score-heads">
-                <div className="score-head accent">
-                  <span className="legend-mark square" aria-hidden /> Bisection <StatusPill status={duel.bis.status} />
-                </div>
-                <div className="score-head paper">
-                  <span className="legend-mark diamond dashed" aria-hidden /> Secant <StatusPill status={duel.sec.status} />
-                </div>
-              </div>
-              <div className="table-scroll">
-                <table className="score-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Metric</th>
-                      <th scope="col" className="num">Bisection</th>
-                      <th scope="col" className="num">Secant</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sRow('Iterations', duel.bis.iterations.length, duel.sec.iterations.length, sb.fewestIterations)}
-                    {sRow('Approx. x*', fmt(duel.bis.summary?.x, d), fmt(duel.sec.summary?.x, d))}
-                    {sRow('f(x*)', fmt(duel.bis.summary?.fx, d), fmt(duel.sec.summary?.fx, d))}
-                    {sRow("|f′(x*)|", fmt(duel.bis.summary ? Math.abs(duel.bis.summary.dfx) : undefined, d, true), fmt(duel.sec.summary ? Math.abs(duel.sec.summary.dfx) : undefined, d, true), sb.smallestGradient)}
-                    {sRow('Evaluations (f + f′)', `${duel.bis.evals.f} + ${duel.bis.evals.df}`, `${duel.sec.evals.f} + ${duel.sec.evals.df}`, sb.fewestEvaluations)}
-                    {sRow('Status', label(duel.bis.status), label(duel.sec.status))}
-                    {sRow('Classification', cls(duel.bis), cls(duel.sec))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="verdict" aria-live="polite">
-                <Icon name="info" size={15} />
-                <p>{verdict(duel.bis, duel.sec, duel.tol)}</p>
-              </div>
-            </>
-          ) : (
-            <Empty>Press START BOTH to run Bisection and Secant on the same function.</Empty>
-          )}
-        </Panel>
-
-        <Panel
-          title="Shared graph"
-          id="vs-graph"
-          actions={
-            <div className="legend">
-              <span className="legend-item accent">
-                <span className="legend-mark square" aria-hidden /> Bisection
-              </span>
-              <span className="legend-item paper">
-                <span className="legend-mark diamond dashed" aria-hidden /> Secant
-              </span>
-            </div>
-          }
-        >
-          {fb ? (
-            <Graph
-              panels={panels}
-              fitRange={[Math.min(a, x0, x1), Math.max(b, x0, x1)]}
-              fitKey={`${problem.exprText}|${duel ? duel.a + ',' + duel.b : ''}`}
-              fitNonce={fitNonce}
-              height={mobile ? 440 : 520}
-              ariaLabel={`Graph of f(x) = ${problem.exprText} with both methods' iterates.${duel?.bis.summary ? ` Bisection x* ≈ ${short(duel.bis.summary.x, 5)}.` : ''}${duel?.sec.summary ? ` Secant x* ≈ ${short(duel.sec.summary.x, 5)}.` : ''}`}
-            />
-          ) : (
-            <div className="graph-empty">Fix the function to see its graph.</div>
-          )}
-          <PlaybackBar pb={pb} />
-          <p className="muted small">One scrubber drives both methods; the one that finishes first holds its final state.</p>
-        </Panel>
-
-        <Panel title="Convergence (log scale)" id="conv">
-          {duel ? (
-            Number.isFinite(duel.ref) ? (
-              <ConvergenceChart series={series} step={pb.step} />
-            ) : (
-              <Empty>No reference answer could be computed (neither method converged), so the error chart is unavailable.</Empty>
-            )
-          ) : (
-            <Empty>The error of each iterate against a high-precision reference answer appears here.</Empty>
-          )}
-          {duel && Number.isFinite(duel.ref) && (
-            <p className="muted small">
-              Reference x_ref = {fmt(duel.ref, 12)} (tight-tolerance Bisection). Bisection halves its error each step (linear); Secant's error drops faster once close
-              (superlinear, order ≈ 1.618).
+    <>
+      <Panel title="Function" id="vs-inputs">
+        <FunctionInput />
+        <Params method="versus" />
+        <div className="run-row">
+          <button type="button" className="btn btn-primary" onClick={run}>
+            Run both
+          </button>
+          {formError && (
+            <p className="msg error" role="alert">
+              {formError}
             </p>
           )}
-        </Panel>
+        </div>
+      </Panel>
 
-        <Panel
-          title="Iteration tables"
-          id="vs-tables"
-          actions={
-            <Segmented
-              label="Which table"
-              value={tableTab}
-              onChange={setTableTab}
-              options={[
-                { value: 'bisection', label: 'Bisection' },
-                { value: 'secant', label: 'Secant' },
-              ]}
-            />
-          }
-        >
-          <IterationTable
-            run={duel ? (tableTab === 'bisection' ? duel.bis : duel.sec) : null}
-            step={pb.step}
-            onStep={pb.setStep}
-            decimals={settings.decimals}
-            sci={settings.sci}
-            filename={`versus-${tableTab}`}
-            maxHeight={360}
+      <Panel title="Result" id="score">
+        {duel && sb ? (
+          <>
+            <p className="verdict" aria-live="polite">
+              {verdict(duel.bis, duel.sec, duel.tol)}
+            </p>
+            <div className="table-scroll">
+              <table className="score-table">
+                <thead>
+                  <tr>
+                    <th scope="col"></th>
+                    <th scope="col" className="num">Bisection</th>
+                    <th scope="col" className="num">Secant</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sRow('Status', <StatusPill status={duel.bis.status} />, <StatusPill status={duel.sec.status} />)}
+                  {sRow('Iterations', duel.bis.iterations.length, duel.sec.iterations.length, sb.fewestIterations)}
+                  {sRow('x*', fmt(duel.bis.summary?.x, d), fmt(duel.sec.summary?.x, d))}
+                  {sRow('f(x*)', fmt(duel.bis.summary?.fx, d), fmt(duel.sec.summary?.fx, d))}
+                  {sRow('|f′(x*)|', fmt(duel.bis.summary ? Math.abs(duel.bis.summary.dfx) : undefined, d, true), fmt(duel.sec.summary ? Math.abs(duel.sec.summary.dfx) : undefined, d, true), sb.smallestGradient)}
+                  {sRow('Evaluations of f and f′', `${duel.bis.evals.f} and ${duel.bis.evals.df}`, `${duel.sec.evals.f} and ${duel.sec.evals.df}`, sb.fewestEvaluations)}
+                  {sRow('Type of point', cls(duel.bis), cls(duel.sec))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <Empty>Press Run both to compare the two methods.</Empty>
+        )}
+      </Panel>
+
+      <Panel
+        title="Graph"
+        id="vs-graph"
+        actions={
+          <div className="legend">
+            <span className="legend-item accent">
+              <span className="legend-mark square" aria-hidden /> Bisection
+            </span>
+            <span className="legend-item paper">
+              <span className="legend-mark diamond dashed" aria-hidden /> Secant
+            </span>
+          </div>
+        }
+      >
+        {fb ? (
+          <Graph
+            panels={panels}
+            fitRange={[Math.min(a, x0, x1), Math.max(b, x0, x1)]}
+            fitKey={`${problem.exprText}|${duel ? duel.a + ',' + duel.b : ''}`}
+            fitNonce={fitNonce}
+            height={mobile ? 420 : 500}
+            ariaLabel={`Graph of f(x) = ${problem.exprText} with the steps of both methods.${duel?.bis.summary ? ` Bisection x* ≈ ${short(duel.bis.summary.x, 5)}.` : ''}${duel?.sec.summary ? ` Secant x* ≈ ${short(duel.sec.summary.x, 5)}.` : ''}`}
           />
-        </Panel>
-      </div>
-    </div>
+        ) : (
+          <p className="empty">The graph appears once the function is valid.</p>
+        )}
+        <PlaybackBar pb={pb} />
+      </Panel>
+
+      <Panel title="Error at each step" id="conv">
+        {duel ? (
+          Number.isFinite(duel.ref) ? (
+            <>
+              <ConvergenceChart series={series} step={pb.step} />
+              <p className="small muted">
+                The error is measured against x_ref = {fmt(duel.ref, 12)}, found with a very small tolerance. Bisection halves its error each step. Secant&apos;s error
+                falls faster once it is close.
+              </p>
+            </>
+          ) : (
+            <Empty>Neither method converged, so there is no reference answer to measure the error against.</Empty>
+          )
+        ) : (
+          <Empty>Press Run both to see how fast each method closes in on the answer.</Empty>
+        )}
+      </Panel>
+
+      <Panel
+        title="Iterations"
+        id="vs-tables"
+        actions={
+          <Segmented
+            label="Which method's table"
+            value={tableTab}
+            onChange={setTableTab}
+            options={[
+              { value: 'bisection', label: 'Bisection' },
+              { value: 'secant', label: 'Secant' },
+            ]}
+          />
+        }
+      >
+        <IterationTable
+          run={duel ? (tableTab === 'bisection' ? duel.bis : duel.sec) : null}
+          step={pb.step}
+          onStep={pb.setStep}
+          decimals={settings.decimals}
+          sci={settings.sci}
+          filename={`versus-${tableTab}`}
+          maxHeight={360}
+        />
+      </Panel>
+    </>
   );
 }
 
@@ -338,12 +311,12 @@ function Arena() {
       const sOk = succeeded(sec);
       const notes: string[] = [];
       const wrongKind = (r: typeof sec | typeof bis) =>
-        r.summary?.classification === 'local-max' ? 'found a local max' : 'stopped at a flat/saddle point';
-      if (!bOk) notes.push(bis.status === 'CONVERGED' ? `Bisection ${wrongKind(bis)}` : `Bisection: ${label(bis.status).toLowerCase()}`);
-      if (!sOk) notes.push(sec.status === 'CONVERGED' ? `Secant ${wrongKind(sec)} (x ≈ ${short(sec.summary!.x, 4)})` : `Secant ${sec.status === 'DIVERGED' ? 'diverged' : label(sec.status).toLowerCase()}`);
+        r.summary?.classification === 'local-max' ? 'found a local maximum' : 'stopped at a flat point';
+      if (!bOk) notes.push(bis.status === 'CONVERGED' ? `Bisection ${wrongKind(bis)}.` : `Bisection failed: ${statusMeta(bis.status).label.toLowerCase()}.`);
+      if (!sOk) notes.push(sec.status === 'CONVERGED' ? `Secant ${wrongKind(sec)} at x ≈ ${short(sec.summary!.x, 4)}.` : `Secant failed: ${statusMeta(sec.status).label.toLowerCase()}.`);
       if (bOk && sOk) {
         const same = Math.abs(bis.summary!.x - sec.summary!.x) < Math.max(10 * tol, 1e-6);
-        notes.push(same ? 'Same answer' : 'Both converged to different local minima');
+        notes.push(same ? 'Both found the same answer.' : 'They found different local minima.');
       }
       let winner = '—';
       if (bOk && sOk) winner = bis.iterations.length < sec.iterations.length ? 'Bisection' : sec.iterations.length < bis.iterations.length ? 'Secant' : 'Tie';
@@ -395,45 +368,45 @@ function Arena() {
   };
 
   return (
-    <div className="arena">
+    <>
       <Panel
-        title="Arena"
+        title="All example functions"
         id="arena"
         actions={
           rows && (
-            <button type="button" className="btn btn-sm btn-ghost" onClick={exportCsv}>
-              <Icon name="download" size={13} /> CSV
+            <button type="button" className="btn btn-sm" onClick={exportCsv}>
+              Download CSV
             </button>
           )
         }
       >
-        <div className="arena-bar">
-          <p className="muted">
-            Runs both methods on all {PRESETS.length} presets with tolerance <b className="mono">{inputs.tol}</b> and max {maxIter} iterations (Minimize, Secant from x₀ = a, x₁ = b).
-          </p>
-          <button type="button" className="btn btn-accent" onClick={runAll}>
-            <Icon name="play" size={14} /> {rows ? 'Run again' : 'Run Arena'}
+        <p>
+          This runs both methods on all {PRESETS.length} example functions, to minimize each one with tolerance <span className="mono">{inputs.tol}</span> and at most {maxIter}{' '}
+          iterations. Secant starts from a and b.
+        </p>
+        <div className="run-row">
+          <button type="button" className="btn btn-primary" onClick={runAll}>
+            {rows ? 'Run all again' : 'Run all'}
           </button>
         </div>
-        {rows ? (
+        {rows && (
           <>
-            <div className="chips" role="group" aria-label="Filter by category">
-              {(['All', ...CATEGORIES] as const).map((c) => (
-                <button key={c} type="button" className={`chip-btn ${filter === c ? 'active' : ''}`} onClick={() => setFilter(c)}>
-                  {c}
-                </button>
-              ))}
-            </div>
+            <Select
+              label="Show"
+              value={filter}
+              onChange={setFilter}
+              options={[{ value: 'All' as const, label: 'All types' }, ...CATEGORIES.map((c) => ({ value: c, label: c }))]}
+            />
             <div className="table-scroll">
               <table className="iter-table arena-table">
                 <thead>
                   <tr>
                     <th scope="col">Function</th>
-                    <th scope="col">Category</th>
+                    <th scope="col">Type</th>
                     <th scope="col">Interval</th>
-                    <th scope="col" className="num">Bisection iters</th>
-                    <th scope="col" className="num">Secant iters</th>
-                    <th scope="col">Winner</th>
+                    <th scope="col" className="num">Bisection iterations</th>
+                    <th scope="col" className="num">Secant iterations</th>
+                    <th scope="col">Faster</th>
                     <th scope="col">Notes</th>
                   </tr>
                 </thead>
@@ -443,33 +416,29 @@ function Arena() {
                       <td className="mono">{r.expr}</td>
                       <td>{r.category}</td>
                       <td className="mono">{r.interval}</td>
-                      <td className="num">{r.bIters ?? <span className="fail-mark">✕ {label(r.bStatus).toLowerCase()}</span>}</td>
-                      <td className="num">{r.sIters ?? <span className="fail-mark">✕ {label(r.sStatus).toLowerCase()}</span>}</td>
-                      <td>
-                        <span className={`win ${r.winner === 'Bisection' ? 'yes' : r.winner === 'Secant' ? 'yes-paper' : 'tie'}`}>{r.winner}</span>
-                      </td>
-                      <td className="small">{r.notes}</td>
+                      <td className="num">{r.bIters ?? 'failed'}</td>
+                      <td className="num">{r.sIters ?? 'failed'}</td>
+                      <td>{r.winner}</td>
+                      <td className="text-wrap">{r.notes}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </>
-        ) : (
-          <Empty>Press Run Arena to compare both methods across every function type.</Empty>
         )}
       </Panel>
 
       {rows && (
-        <Panel title="By function type" id="arena-sum">
+        <Panel title="By type of function" id="arena-sum">
           <div className="table-scroll">
             <table className="iter-table">
               <thead>
                 <tr>
-                  <th scope="col">Category</th>
-                  <th scope="col" className="num">Presets</th>
-                  <th scope="col" className="num">Avg Bisection iters</th>
-                  <th scope="col" className="num">Avg Secant iters</th>
+                  <th scope="col">Type</th>
+                  <th scope="col" className="num">Functions</th>
+                  <th scope="col" className="num">Average Bisection iterations</th>
+                  <th scope="col" className="num">Average Secant iterations</th>
                   <th scope="col" className="num">Bisection failures</th>
                   <th scope="col" className="num">Secant failures</th>
                 </tr>
@@ -488,9 +457,9 @@ function Arena() {
               </tbody>
             </table>
           </div>
-          <p className="muted small">Averages count converged runs only. Bisection needs a valid bracket; Secant needs good starting guesses.</p>
+          <p className="small muted">Averages count only the runs that succeeded.</p>
         </Panel>
       )}
-    </div>
+    </>
   );
 }

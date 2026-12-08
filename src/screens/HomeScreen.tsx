@@ -1,107 +1,90 @@
-import { PRESETS } from '../content/presets';
 import { useStore } from '../store/store';
-import { navigate, type Route } from '../lib/useRoute';
-import Icon from '../components/Icon';
+import { useProblem } from '../store/useProblem';
+import { navigate } from '../lib/useRoute';
+import FunctionInput from '../components/FunctionInput';
+import { Field, Segmented } from '../components/ui';
 
-const MODES: { route: Route; title: string; text: string; tag: string }[] = [
-  { route: 'bisection', title: 'Bisection', text: 'Halve a bracket on f′ until the minimizer is trapped. Slow, steady, guaranteed.', tag: 'Main method' },
-  { route: 'secant', title: 'Secant', text: 'Follow secant lines to where the slope is zero, or to a root of f. Fast, but risky.', tag: 'Additional method' },
-  { route: 'versus', title: 'Versus', text: 'Run both on the same function. Scoreboard, shared graph, and a convergence chart.', tag: 'Compare' },
-  { route: 'levels', title: 'Levels', text: 'Bite-sized challenges with stars and badges.', tag: 'Practice' },
-];
+/** The five examples offered on Home. */
+const HOME_EXAMPLES = ['parabola', 'quartic', 'cos', 'wiggle', 'abs'];
 
 export default function HomeScreen() {
-  const loadPreset = useStore((s) => s.loadPreset);
-  const quick = PRESETS.filter((p) => ['parabola', 'cos', 'quartic', 'wiggle', 'abs'].includes(p.id));
+  const inputs = useStore((s) => s.inputs);
+  const setInput = useStore((s) => s.setInput);
+  const setInputs = useStore((s) => s.setInputs);
+  const setAutoRun = useStore((s) => s.setAutoRun);
+  const p = useProblem();
+
+  const start = () => {
+    setAutoRun(true);
+    navigate('bisection');
+  };
+
   return (
-    <div className="screen home">
-      <section className="hero">
-        <div className="hero-text">
-          <p className="eyebrow">CCS 239 · Optimization Theory and Application</p>
-          <h1>
-            Watch numerical methods <span className="accent-text">find the minimum</span>, one step at a time.
-          </h1>
-          <p className="lead">
-            Type any function of x, set an interval and a tolerance, and see Bisection and Secant work, with an interactive graph, the full iteration table, and a
-            head-to-head comparison.
-          </p>
-          <div className="hero-cta">
-            <button type="button" className="btn btn-accent btn-lg" onClick={() => navigate('bisection')}>
-              <Icon name="play" size={16} /> Start with Bisection
-            </button>
-            <button type="button" className="btn btn-lg" onClick={() => navigate('versus')}>
-              Compare both methods
+    <div className="page">
+      <header className="page-head">
+        <h1>Find the minimum of a function</h1>
+        <p className="lead">
+          Enter a function of x and an interval that contains the minimum. The Bisection method narrows the interval step by step, and you can follow each step on the
+          graph and in the table.
+        </p>
+      </header>
+
+      <form
+        className="section home-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          start();
+        }}
+      >
+        <FunctionInput presetIds={HOME_EXAMPLES} />
+        <div className="field">
+          <span className="label">Goal</span>
+          <Segmented
+            label="Goal"
+            value={inputs.goal}
+            onChange={(v) => setInput('goal', v)}
+            options={[
+              { value: 'min', label: 'Minimize' },
+              { value: 'max', label: 'Maximize' },
+            ]}
+          />
+        </div>
+        <div className="grid-4">
+          <Field label="Left endpoint a" value={inputs.a} onChange={(v) => setInput('a', v)} error={p.errors.a} />
+          <Field label="Right endpoint b" value={inputs.b} onChange={(v) => setInput('b', v)} error={p.errors.b} />
+          <Field label="Tolerance" value={inputs.tol} onChange={(v) => setInput('tol', v)} error={p.errors.tol} />
+        </div>
+        {p.errors.interval && (
+          <div className="inline-alert" role="alert">
+            <span>{p.errors.interval}</span>
+            <button type="button" className="btn btn-sm" onClick={() => setInputs({ a: inputs.b, b: inputs.a })}>
+              Swap a and b
             </button>
           </div>
-        </div>
-        <div className="hero-art" aria-hidden>
-          <svg viewBox="0 0 320 220" width="100%">
-            <defs>
-              <pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse">
-                <path d="M20 0H0V20" fill="none" stroke="rgba(255,255,255,0.06)" />
-              </pattern>
-            </defs>
-            <rect width="320" height="220" rx="16" fill="url(#g)" />
-            <rect x="40" y="0" width="240" height="220" fill="rgba(52,211,153,0.06)" />
-            <rect x="100" y="0" width="120" height="220" fill="rgba(52,211,153,0.08)" />
-            <rect x="130" y="0" width="60" height="220" fill="rgba(52,211,153,0.1)" />
-            <path d="M20 30 Q160 330 300 30" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-            <g fill="#34d399">
-              <rect x="215" y="148.5" width="9" height="9" />
-              <rect x="125" y="168.5" width="9" height="9" />
-              <rect x="171" y="173.5" width="9" height="9" />
-            </g>
-            <circle cx="160" cy="180" r="6" fill="#34d399" />
-            <path d="M160 180V140" stroke="#34d399" strokeWidth="2" />
-            <rect x="160" y="132" width="44" height="16" rx="3" fill="#34d399" />
-            <text x="166" y="144" fontSize="10" fontFamily="JetBrains Mono, monospace" fill="#04201a" fontWeight="700">
-              x*
-            </text>
-          </svg>
-        </div>
-      </section>
-
-      <section className="mode-grid">
-        {MODES.map((m) => (
-          <button key={m.route} type="button" className="mode-card" onClick={() => navigate(m.route)}>
-            <span className="eyebrow">{m.tag}</span>
-            <h2>{m.title}</h2>
-            <p>{m.text}</p>
-            <span className="mode-go">
-              Open <Icon name="chevron" size={14} />
-            </span>
+        )}
+        <div className="run-row">
+          <button type="submit" className="btn btn-primary">
+            {inputs.goal === 'min' ? 'Find minimum' : 'Find maximum'}
           </button>
-        ))}
-      </section>
-
-      <section className="quick">
-        <h2 className="section-title">Quick start</h2>
-        <p className="muted">Load an example and jump straight into Bisection.</p>
-        <div className="quick-row">
-          {quick.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className="quick-card"
-              onClick={() => {
-                loadPreset(p);
-                navigate('bisection');
-              }}
-            >
-              <span className="mono">{p.expr}</span>
-              <span className="small muted">
-                [{p.a}, {p.b}] · {p.category}
-                {p.trap ? ' · trap' : ''}
-              </span>
-            </button>
-          ))}
         </div>
-      </section>
+      </form>
 
-      <section className="group">
-        <p className="small muted">
-          Group 8: Capayan, Quinjie Benedict E. · Chua, Ralph Martin D. · Diana, Gabriel M. · Libuna, Donjie C.
-        </p>
+      <section className="section">
+        <h2>Other pages</h2>
+        <ul className="plain-list">
+          <li>
+            <a href="#/secant">Secant method</a>: a faster method that needs two starting guesses instead of an interval.
+          </li>
+          <li>
+            <a href="#/versus">Compare both methods</a> on the same function, or on all the examples at once.
+          </li>
+          <li>
+            <a href="#/levels">Levels</a>: short challenges where you earn stars.
+          </li>
+          <li>
+            <a href="#/help">Help</a> explains how each method works and how to read the table.
+          </li>
+        </ul>
       </section>
     </div>
   );

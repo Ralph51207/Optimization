@@ -1,80 +1,62 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRoute, type Route } from './lib/useRoute';
 import { useStore } from './store/store';
-import { useReducedMotion } from './lib/useMedia';
 import HomeScreen from './screens/HomeScreen';
 import MethodScreen from './screens/MethodScreen';
 import VersusScreen from './screens/VersusScreen';
 import LevelsScreen from './screens/LevelsScreen';
 import HelpScreen from './screens/HelpScreen';
-import Splash from './components/Splash';
 import Toasts from './components/Toasts';
 import ErrorBoundary from './components/ErrorBoundary';
-import { Toggle } from './components/ui';
 
-const NAV: { route: Route; label: string; short: string }[] = [
-  { route: 'home', label: 'Home', short: 'Home' },
-  { route: 'bisection', label: 'Bisection', short: 'Bisect' },
-  { route: 'secant', label: 'Secant', short: 'Secant' },
-  { route: 'versus', label: 'Versus', short: 'Versus' },
-  { route: 'levels', label: 'Levels', short: 'Levels' },
-  { route: 'help', label: 'Help', short: 'Help' },
+const NAV: { route: Route; label: string }[] = [
+  { route: 'home', label: 'Home' },
+  { route: 'bisection', label: 'Bisection' },
+  { route: 'secant', label: 'Secant' },
+  { route: 'versus', label: 'Compare' },
+  { route: 'levels', label: 'Levels' },
+  { route: 'help', label: 'Help' },
 ];
+
+const TITLES: Record<Route, string> = {
+  home: 'OptiQuest',
+  bisection: 'Bisection method, OptiQuest',
+  secant: 'Secant method, OptiQuest',
+  versus: 'Compare both methods, OptiQuest',
+  levels: 'Levels, OptiQuest',
+  help: 'Help, OptiQuest',
+};
 
 export default function App() {
   const { route, sub } = useRoute();
-  const effects = useStore((s) => s.settings.effects);
+  const theme = useStore((s) => s.settings.theme);
   const setSetting = useStore((s) => s.setSetting);
-  const stars = useStore((s) => s.stars);
-  const reduced = useReducedMotion();
-  const [splash, setSplash] = useState(() => effects && !reduced && !sessionStorage.getItem('oq-booted'));
 
   useEffect(() => {
-    document.documentElement.dataset.effects = effects && !reduced ? 'on' : 'off';
-  }, [effects, reduced]);
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#16181d' : '#ffffff');
+  }, [theme]);
 
   useEffect(() => {
-    const names: Record<Route, string> = { home: 'Home', bisection: 'Bisection', secant: 'Secant', versus: 'Versus', levels: 'Levels', help: 'Help' };
-    document.title = `${names[route]} · OptiQuest`;
+    document.title = TITLES[route];
   }, [route]);
-
-  const totalStars = Object.values(stars).reduce((a, b) => a + b, 0);
 
   return (
     <>
-      {splash && (
-        <Splash
-          onDone={() => {
-            sessionStorage.setItem('oq-booted', '1');
-            setSplash(false);
-          }}
-        />
-      )}
       <a className="skip" href="#main">
         Skip to content
       </a>
       <header className="topbar">
-        <a className="brand" href="#/home" aria-label="OptiQuest home">
-          <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden>
-            <rect width="32" height="32" rx="8" fill="rgba(255,255,255,0.06)" />
-            <path d="M5 9 Q16 34 27 9" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
-            <circle cx="16" cy="21.5" r="3" fill="#34d399" />
-          </svg>
-          <span>
-            Opti<b>Quest</b>
-          </span>
+        <a className="brand" href="#/home">
+          OptiQuest
         </a>
         <nav className="nav" aria-label="Main">
           {NAV.map((n) => (
-            <a key={n.route} href={`#/${n.route}`} className={route === n.route ? 'active' : ''} aria-current={route === n.route ? 'page' : undefined}>
-              <span className="nav-long">{n.label}</span>
-              <span className="nav-short">{n.short}</span>
+            <a key={n.route} href={`#/${n.route}`} aria-current={route === n.route ? 'page' : undefined}>
+              {n.label}
             </a>
           ))}
         </nav>
-        <a className="star-count" href="#/levels" aria-label={`${totalStars} stars earned`}>
-          ★ {totalStars}
-        </a>
       </header>
 
       <main id="main" tabIndex={-1}>
@@ -89,8 +71,13 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        <span>OptiQuest · CCS 239 · Group 8</span>
-        <Toggle checked={effects} onChange={(v) => setSetting('effects', v)} label={`Effects: ${effects ? 'ON' : 'OFF'}`} />
+        <p>
+          OptiQuest was made for CCS 239, Optimization Theory and Application, by Group 8: Capayan, Quinjie Benedict E.; Chua, Ralph Martin D.; Diana, Gabriel M.;
+          Libuna, Donjie C.
+        </p>
+        <button type="button" className="link-btn" onClick={() => setSetting('theme', theme === 'dark' ? 'light' : 'dark')}>
+          {theme === 'dark' ? 'Use light mode' : 'Use dark mode'}
+        </button>
       </footer>
       <Toasts />
     </>
