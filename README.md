@@ -1,14 +1,26 @@
 # OptiQuest: Interactive Optimization and Root-Finding Tool
 
+## Introduction
+
+OptiQuest is an interactive optimization app for exploring how numerical methods find minima and roots. Choose a function, set its interval and tolerance, then follow Bisection or Secant on a live graph and iteration table—or compare both methods side by side.
+
 **CCS 239 Optimization Theory and Application · Group 8**
 Capayan, Quinjie Benedict E. · Chua, Ralph Martin D. · Diana, Gabriel M. · Libuna, Donjie C.
 
-OptiQuest is a web app. You type a function of x, set an interval and a tolerance, and watch two numerical methods find a minimizer (or root) step by step. Each run shows a live graph, an iteration table, and a head-to-head comparison.
+## Run the web app
+
+Install **Node.js 20.19+ or 22.12+**, open a terminal in the project folder, and run:
+
+```bash
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173>. Vite refreshes the page as you edit; press **Ctrl+C** in the terminal to stop it.
+
+Useful commands: `npm test` runs the tests, `npm run build` creates the production site in `dist/`, and `npm run preview` serves that build locally.
 
 **Deployed URL:** _add after `vercel deploy`_
-
-> **Quick start:** `npm install`, then `npm run dev`, then open <http://localhost:5173>.
-> For the full step-by-step guide, see [How to run](#how-to-run).
 
 ## Methods
 
@@ -101,7 +113,7 @@ When the fallback is used, the UI shows an "f′: numerical" badge. A test check
 
 ### Visual design
 
-The app uses a dark emerald theme with white accents. The group chose this in place of the spec's pixel style. It keeps the spec's "exactly 3 colors" rule:
+The app uses a dark emerald palette with a pixel-inspired home page, crisp graph grid, and squared-off details. It keeps the spec's "exactly 3 colors" rule:
 
 | Name | Color | Used for |
 |------|-------|----------|
@@ -114,55 +126,6 @@ Other rules:
 - Bisection is drawn in the accent color with solid lines and square markers. Secant is drawn in white with dashed lines and diamond markers.
 - Status is shown with icons and fill/outline/dashed styles, not with extra colors.
 - No gradients, glow or blurred shadows.
-
-## How to run
-
-### Step 1: Install Node.js (one time only)
-
-Download and install **Node.js 18 or newer** from <https://nodejs.org> (the "LTS" version is fine).
-To check it worked, open a terminal and type:
-
-```bash
-node -v
-```
-
-You should see a version number like `v20.x.x` or higher.
-
-### Step 2: Open a terminal in the project folder
-
-- **Windows:** open the `Opti` folder in File Explorer, click the address bar, type `powershell`, and press Enter.
-- **VS Code:** open the folder, then go to **Terminal → New Terminal**.
-
-### Step 3: Install the project's packages (one time only)
-
-```bash
-npm install
-```
-
-This downloads everything the app needs into a `node_modules` folder. It can take a minute.
-
-### Step 4: Start the app
-
-```bash
-npm run dev
-```
-
-Open **<http://localhost:5173>** in your browser. The app reloads by itself whenever you save a change.
-To stop it, go back to the terminal and press **Ctrl + C**.
-
-### Other commands
-
-| Command | What it does |
-|---------|--------------|
-| `npm test` | Runs the engine unit tests (should say **30 passed**) |
-| `npm run build` | Checks the code and builds the final website into `dist/` |
-| `npm run preview` | Serves that built website at <http://localhost:4173> |
-
-### Troubleshooting
-
-- **`npm` is not recognized:** Node.js isn't installed, or the terminal was opened before installing it. Install Node, then open a new terminal.
-- **Port 5173 is already in use:** another copy is still running. Close that terminal, or use the new address Vite prints.
-- **`npm test` says "failed to find the current suite" (Windows):** the terminal path starts with a lowercase `c:\`. Run `cd C:\Users\<you>\Desktop\Opti` (capital **C**) and try again.
 
 ### Deploy (Vercel)
 
